@@ -1,0 +1,24 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": [
+        "src/*"
+      ]
+    }
+  },
+  "include": [
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "src/mobile/**/*.ts",
+    "src/mobile/**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    "src/app",
+    "src/imports/**/*.tsx",
+    "server"
+  ]
+}

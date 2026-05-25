@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Serena",
+    "slug": "serena-mobile",
+    "scheme": "serena",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./src/imports/image-2.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./src/imports/image-2.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FAFAFA"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./src/imports/image-2.png",
+        "backgroundColor": "#FAFAFA"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./src/imports/image-2.png"
+    },
+    "plugins": [
+      "expo-router"
+    ]
+  }
+}

@@ -1,0 +1,567 @@
+import React from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  ImageStyle,
+  Pressable,
+  ScrollView,
+  StyleProp,
+  StyleSheet,
+  Text,
+  TextStyle,
+  View,
+  ViewStyle,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Bell, ChevronRight, User } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { colors, fonts, radii, shadows } from '../theme';
+
+const logoAsset = require('../../imports/image-2.png');
+
+export function Logo({
+  size = 34,
+  showText = false,
+  textColor = colors.ink,
+}: {
+  size?: number;
+  showText?: boolean;
+  textColor?: string;
+}) {
+  return (
+    <View style={styles.logoWrap}>
+      <Image
+        source={logoAsset}
+        resizeMode="contain"
+        style={{ width: size, height: size } as ImageStyle}
+        accessibilityLabel="Logo Serena"
+      />
+      {showText && (
+        <Text style={[styles.logoText, { color: textColor, fontSize: Math.max(18, size * 0.48) }]}>
+          Serena
+        </Text>
+      )}
+    </View>
+  );
+}
+
+export function AppHeader({ title, initials }: { title: string; initials: string }) {
+  return (
+    <SafeAreaView edges={['top']} style={styles.headerSafe}>
+      <View style={styles.header}>
+        <View style={styles.headerTitleWrap}>
+          <Logo size={34} />
+          <Text numberOfLines={1} style={styles.headerTitle}>{title}</Text>
+        </View>
+        <View style={styles.headerActions}>
+          <Pressable accessibilityLabel="Notificações" style={({ pressed }) => [styles.iconButton, touchFeedback(pressed)]}>
+            <Bell size={18} color={colors.primary} />
+          </Pressable>
+          <Pressable
+            accessibilityLabel="Perfil"
+            onPress={() => router.push('/perfil')}
+            style={({ pressed }) => [styles.avatarButton, touchFeedback(pressed)]}
+          >
+            <Text style={styles.avatarText}>{initials}</Text>
+          </Pressable>
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+export function LoadingScreen() {
+  return (
+    <View style={styles.loading}>
+      <Logo size={76} showText />
+      <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
+    </View>
+  );
+}
+
+export function ScreenScroll({
+  children,
+  contentStyle,
+}: {
+  children: React.ReactNode;
+  contentStyle?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.screenContent, contentStyle]}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      showsVerticalScrollIndicator={false}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+export function Card({
+  children,
+  style,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return <View style={[styles.card, style]}>{children}</View>;
+}
+
+export function GradientButton({
+  label,
+  onPress,
+  disabled,
+  icon,
+  style,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  icon?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <Pressable
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [touchFeedback(pressed, disabled), disabled && styles.disabled, style]}
+    >
+      <LinearGradient colors={['rgba(211,148,253,0.88)', 'rgba(120,207,253,0.88)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.gradientButton}>
+        <Text style={styles.gradientButtonText}>{label}</Text>
+        {icon}
+      </LinearGradient>
+    </Pressable>
+  );
+}
+
+export function SectionTitle({
+  title,
+  action,
+  onAction,
+}: {
+  title: string;
+  action?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <View style={styles.sectionTitleRow}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {action && onAction && (
+        <Pressable onPress={onAction} style={({ pressed }) => [styles.sectionAction, touchFeedback(pressed)]}>
+          <Text style={styles.sectionActionText}>{action}</Text>
+          <ChevronRight size={14} color={colors.primary} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+export function SegmentedControl<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <View style={styles.segmented}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            onPress={() => onChange(option.value)}
+            style={({ pressed }) => [styles.segment, selected && styles.segmentSelected, touchFeedback(pressed)]}
+          >
+            <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function StatBox({
+  value,
+  label,
+  color,
+  icon,
+  style,
+}: {
+  value: string | number;
+  label: string;
+  color: string;
+  icon?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[styles.statBox, { backgroundColor: color }, style]}>
+      {icon}
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+export function EmptyState({ icon, title, body }: { icon: string; title: string; body?: string }) {
+  return (
+    <View style={styles.emptyState}>
+      <Text style={styles.emptyIcon}>{icon}</Text>
+      <Text style={styles.emptyTitle}>{title}</Text>
+      {body && <Text style={styles.emptyBody}>{body}</Text>}
+    </View>
+  );
+}
+
+export function Chip({
+  label,
+  selected,
+  onPress,
+  color = colors.primary,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress?: () => void;
+  color?: string;
+}) {
+  return (
+    <Pressable
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [styles.chip, selected ? { backgroundColor: color } : undefined, onPress && touchFeedback(pressed)]}
+    >
+      <Text style={[styles.chipText, selected ? styles.chipTextSelected : { color }]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+export function MiniBars({ values, color = colors.primary }: { values: (number | null)[]; color?: string }) {
+  const max = Math.max(5, ...values.map((value) => value ?? 0));
+  return (
+    <View style={styles.bars}>
+      {values.map((value, index) => (
+        <View key={`${index}-${value}`} style={styles.barSlot}>
+          <View
+            style={[
+              styles.bar,
+              {
+                height: value ? `${Math.max(15, (value / max) * 100)}%` : 8,
+                backgroundColor: value ? color : '#E8E8F2',
+              },
+            ]}
+          />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export const commonText = StyleSheet.create({
+  eyebrow: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 13,
+  },
+  title: {
+    color: colors.ink,
+    fontFamily: fonts.headingBold,
+    fontSize: 24,
+    lineHeight: 30,
+  },
+  subtitle: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  cardTitle: {
+    color: colors.ink,
+    fontFamily: fonts.heading,
+    fontSize: 17,
+  },
+  body: {
+    color: colors.ink,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  error: {
+    color: colors.danger,
+    fontFamily: fonts.body,
+    fontSize: 12,
+  },
+});
+
+export function touchFeedback(pressed: boolean, disabled = false): ViewStyle | undefined {
+  if (disabled) return undefined;
+  return {
+    opacity: pressed ? 0.96 : 1,
+    transform: [{ scale: pressed ? 1.025 : 1 }],
+  };
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  screenContent: {
+    alignSelf: 'center',
+    padding: 20,
+    paddingBottom: 110,
+    gap: 16,
+    maxWidth: 430,
+    width: '100%',
+  },
+  headerSafe: {
+    backgroundColor: 'rgba(250,250,250,0.72)',
+    borderBottomColor: colors.glassBorder,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  header: {
+    alignItems: 'center',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    maxWidth: 430,
+    minHeight: 62,
+    paddingHorizontal: 18,
+    width: '100%',
+  },
+  headerTitleWrap: {
+    alignItems: 'center',
+    flex: 1,
+    flexDirection: 'row',
+    gap: 8,
+    minWidth: 0,
+  },
+  headerTitle: {
+    color: colors.ink,
+    flex: 1,
+    fontFamily: fonts.heading,
+    fontSize: 18,
+  },
+  headerActions: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 10,
+    marginLeft: 10,
+  },
+  iconButton: {
+    alignItems: 'center',
+    backgroundColor: colors.glassStrong,
+    borderColor: colors.glassBorder,
+    borderWidth: 1,
+    borderRadius: 18,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
+    ...shadows.glass,
+  },
+  avatarButton: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(211,148,253,0.72)',
+    borderColor: colors.glassBorder,
+    borderWidth: 1,
+    borderRadius: 18,
+    height: 36,
+    justifyContent: 'center',
+    overflow: 'hidden',
+    width: 36,
+    ...shadows.glass,
+  },
+  avatarText: {
+    backgroundColor: 'transparent',
+    color: '#FFFFFF',
+    fontFamily: fonts.heading,
+    fontSize: 13,
+    height: 36,
+    lineHeight: 36,
+    overflow: 'hidden',
+    textAlign: 'center',
+    width: 36,
+  },
+  loading: {
+    alignItems: 'center',
+    backgroundColor: colors.background,
+    flex: 1,
+    justifyContent: 'center',
+  },
+  logoWrap: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+  },
+  logoText: {
+    fontFamily: fonts.headingBold,
+  },
+  card: {
+    backgroundColor: colors.glassStrong,
+    borderColor: colors.glassBorder,
+    borderWidth: 1,
+    borderRadius: radii.lg,
+    padding: 16,
+    ...shadows.glass,
+  },
+  gradientButton: {
+    alignItems: 'center',
+    borderColor: 'rgba(255,255,255,0.72)',
+    borderWidth: 1,
+    borderRadius: radii.lg,
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'center',
+    minHeight: 52,
+    paddingHorizontal: 18,
+    ...shadows.liquid,
+  },
+  gradientButtonText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.heading,
+    fontSize: 17,
+  },
+  disabled: {
+    opacity: 0.45,
+  },
+  pressed: {
+    opacity: 0.96,
+    transform: [{ scale: 1.025 }],
+  },
+  sectionTitleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  sectionTitle: {
+    color: colors.ink,
+    fontFamily: fonts.heading,
+    fontSize: 17,
+  },
+  sectionAction: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  sectionActionText: {
+    color: colors.primary,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 12,
+  },
+  segmented: {
+    backgroundColor: colors.glassStrong,
+    borderColor: colors.glassBorder,
+    borderWidth: 1,
+    borderRadius: radii.lg,
+    flexDirection: 'row',
+    gap: 4,
+    padding: 4,
+  },
+  segment: {
+    alignItems: 'center',
+    borderRadius: radii.md,
+    flex: 1,
+    justifyContent: 'center',
+    minHeight: 38,
+    paddingHorizontal: 8,
+  },
+  segmentSelected: {
+    backgroundColor: 'rgba(211,148,253,0.82)',
+    ...shadows.glass,
+  },
+  segmentText: {
+    color: colors.muted,
+    fontFamily: fonts.heading,
+    fontSize: 14,
+  },
+  segmentTextSelected: {
+    color: '#FFFFFF',
+  },
+  statBox: {
+    alignItems: 'center',
+    borderColor: colors.glassBorder,
+    borderWidth: 1,
+    borderRadius: radii.lg,
+    flex: 1,
+    gap: 4,
+    minHeight: 94,
+    justifyContent: 'center',
+    padding: 12,
+  },
+  statValue: {
+    color: colors.ink,
+    fontFamily: fonts.headingBold,
+    fontSize: 22,
+  },
+  statLabel: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 11,
+    textAlign: 'center',
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: 28,
+  },
+  emptyIcon: {
+    fontSize: 46,
+  },
+  emptyTitle: {
+    color: colors.ink,
+    fontFamily: fonts.heading,
+    fontSize: 18,
+    marginTop: 10,
+    textAlign: 'center',
+  },
+  emptyBody: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  chip: {
+    backgroundColor: 'rgba(255,255,255,0.58)',
+    borderColor: colors.glassBorder,
+    borderWidth: 1,
+    borderRadius: radii.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  chipText: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 12,
+  },
+  chipTextSelected: {
+    color: '#FFFFFF',
+  },
+  bars: {
+    alignItems: 'flex-end',
+    flexDirection: 'row',
+    gap: 8,
+    height: 120,
+    justifyContent: 'space-between',
+  },
+  barSlot: {
+    alignItems: 'center',
+    backgroundColor: '#F7F5FF',
+    borderRadius: radii.pill,
+    flex: 1,
+    height: '100%',
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
+  bar: {
+    borderRadius: radii.pill,
+    minHeight: 8,
+    width: '100%',
+  },
+});

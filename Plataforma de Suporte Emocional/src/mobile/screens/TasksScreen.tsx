@@ -1,0 +1,626 @@
+import React, { useMemo, useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { CheckCircle2, Circle, Lock, Plus, Sparkles, Trash2, TrendingUp, X } from 'lucide-react-native';
+import { Card, Chip, EmptyState, ScreenScroll, SegmentedControl, touchFeedback } from '../components/ui';
+import { Task, useApp } from '../context/AppContext';
+import { colors, fonts, radii, shadows } from '../theme';
+
+type Tab = 'pendentes' | 'concluidas' | 'conquistas';
+
+const categories = ['saúde', 'bem-estar', 'trabalho', 'organização', 'estudo', 'outro'];
+const difficulties = [
+  { value: 'easy' as const, label: 'Fácil', points: 10 as const, color: '#7EC8A0', bg: '#EDFFF4' },
+  { value: 'medium' as const, label: 'Médio', points: 25 as const, color: '#78CFFD', bg: '#EBF7FF' },
+  { value: 'hard' as const, label: 'Difícil', points: 50 as const, color: '#D394FD', bg: '#F3EEFF' },
+];
+const positiveMessages = [
+  'Cada pequeno passo conta muito.',
+  'Você está cuidando de si. Isso é poderoso.',
+  'Não é sobre perfeição, é sobre presença.',
+  'Uma tarefa de cada vez.',
+  'Orgulhe-se do que você conquistou hoje.',
+];
+const motivations = ['Autocuidado', 'Compromisso comigo', 'Estava no ritmo', 'Queria me sentir bem', 'Consegui agora'];
+
+export function TasksScreen() {
+  const { user, tasks, achievements, addTask, completeTask, deleteTask } = useApp();
+  const [tab, setTab] = useState<Tab>('pendentes');
+  const [showAdd, setShowAdd] = useState(false);
+  const [completion, setCompletion] = useState<{ title: string; points: number; message: string } | null>(null);
+  const [motivation, setMotivation] = useState<string | null>(null);
+  const [newTitle, setNewTitle] = useState('');
+  const [newDesc, setNewDesc] = useState('');
+  const [newDifficulty, setNewDifficulty] = useState<'easy' | 'medium' | 'hard'>('easy');
+  const [newCategory, setNewCategory] = useState('outro');
+
+  const pending = tasks.filter((task) => !task.completed);
+  const completed = tasks.filter((task) => task.completed);
+  const level = Math.floor(user.points / 500) + 1;
+  const levelProgress = (user.points % 500) / 500;
+  const thisWeekCount = useMemo(() => {
+    const weekAgo = new Date();
+    weekAgo.setDate(weekAgo.getDate() - 7);
+    return completed.filter((task) => task.completedAt && new Date(task.completedAt) >= weekAgo).length;
+  }, [completed]);
+
+  const addNewTask = () => {
+    if (!newTitle.trim()) return;
+    const difficulty = difficulties.find((item) => item.value === newDifficulty)!;
+    addTask({
+      title: newTitle.trim(),
+      description: newDesc.trim() || undefined,
+      difficulty: newDifficulty,
+      points: difficulty.points,
+      category: newCategory,
+    });
+    setNewTitle('');
+    setNewDesc('');
+    setNewDifficulty('easy');
+    setNewCategory('outro');
+    setShowAdd(false);
+  };
+
+  const finishTask = (id: string) => {
+    const task = tasks.find((item) => item.id === id);
+    if (!task || task.completed) return;
+    completeTask(id);
+    setCompletion({
+      title: task.title,
+      points: task.points,
+      message: positiveMessages[Math.floor(Math.random() * positiveMessages.length)],
+    });
+    setMotivation(null);
+  };
+
+  return (
+    <>
+      <ScreenScroll>
+        <View style={styles.pointsHeader}>
+          <View style={styles.pointsTop}>
+            <View>
+              <Text style={styles.pointsLabel}>Total de pontos</Text>
+              <Text style={styles.pointsValue}>{user.points} <Text style={styles.pointsSuffix}>pts</Text></Text>
+            </View>
+            <View style={styles.levelBadge}>
+              <Text style={styles.levelCaption}>Nível</Text>
+              <Text style={styles.levelValue}>{level}</Text>
+            </View>
+          </View>
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${Math.max(4, levelProgress * 100)}%` }]} />
+          </View>
+        </View>
+
+        {thisWeekCount > 0 && (
+          <View style={styles.weekBanner}>
+            <TrendingUp size={18} color={colors.success} />
+            <Text style={styles.weekText}>Você completou {thisWeekCount} {thisWeekCount === 1 ? 'tarefa' : 'tarefas'} esta semana.</Text>
+          </View>
+        )}
+
+        <SegmentedControl
+          value={tab}
+          options={[
+            { value: 'pendentes', label: `Tarefas (${pending.length})` },
+            { value: 'concluidas', label: 'Concluídas' },
+            { value: 'conquistas', label: 'Conquistas' },
+          ]}
+          onChange={setTab}
+        />
+
+        {tab === 'pendentes' && (
+          <View style={styles.stack}>
+            <Pressable onPress={() => setShowAdd(true)} style={({ pressed }) => [styles.addButton, touchFeedback(pressed)]}>
+              <Plus size={20} color={colors.primary} />
+              <Text style={styles.addText}>Adicionar nova tarefa</Text>
+            </Pressable>
+            {pending.length ? pending.map((task) => (
+              <TaskCard key={task.id} task={task} onComplete={finishTask} onDelete={deleteTask} />
+            )) : (
+              <EmptyState icon="✅" title="Tudo em dia" body="Adicione novas tarefas para continuar ganhando pontos." />
+            )}
+          </View>
+        )}
+
+        {tab === 'concluidas' && (
+          <View style={styles.stack}>
+            <View style={styles.completedSummary}>
+              <Sparkles size={16} color={colors.primary} />
+              <Text style={styles.completedSummaryText}>
+                {completed.length} concluídas. +{completed.reduce((sum, task) => sum + task.points, 0)} pts ganhos.
+              </Text>
+            </View>
+            {completed.length ? completed.map((task) => (
+              <TaskCard key={task.id} task={task} onComplete={finishTask} onDelete={deleteTask} />
+            )) : (
+              <EmptyState icon="📋" title="Nenhuma concluída ainda" />
+            )}
+          </View>
+        )}
+
+        {tab === 'conquistas' && (
+          <View style={styles.stack}>
+            <Text style={styles.achievementCount}>
+              {achievements.filter((achievement) => achievement.unlocked).length}/{achievements.length} desbloqueadas
+            </Text>
+            <View style={styles.achievementGrid}>
+              {achievements.map((achievement) => (
+                <Card
+                  key={achievement.id}
+                  style={[
+                    styles.achievementCard,
+                    achievement.unlocked && { borderColor: `${achievement.color}44`, borderWidth: 1 },
+                    !achievement.unlocked && { opacity: 0.62, backgroundColor: '#F4F4F6' },
+                  ]}
+                >
+                  <View style={[styles.achievementIcon, { backgroundColor: achievement.unlocked ? `${achievement.color}22` : '#E8E8E8' }]}>
+                    {achievement.unlocked
+                      ? <Text style={styles.achievementEmoji}>{achievement.icon}</Text>
+                      : <Lock size={18} color={colors.softMuted} />}
+                  </View>
+                  <Text style={styles.achievementTitle}>{achievement.title}</Text>
+                  <Text style={styles.achievementDesc}>{achievement.description}</Text>
+                  <Chip
+                    label={achievement.unlocked ? 'Desbloqueada' : `${achievement.pointsRequired} pts`}
+                    color={achievement.unlocked ? achievement.color : colors.softMuted}
+                  />
+                </Card>
+              ))}
+            </View>
+          </View>
+        )}
+      </ScreenScroll>
+
+      <AddTaskModal
+        visible={showAdd}
+        title={newTitle}
+        desc={newDesc}
+        difficulty={newDifficulty}
+        category={newCategory}
+        onTitle={setNewTitle}
+        onDesc={setNewDesc}
+        onDifficulty={setNewDifficulty}
+        onCategory={setNewCategory}
+        onClose={() => setShowAdd(false)}
+        onSubmit={addNewTask}
+      />
+
+      <Modal visible={!!completion} transparent animationType="slide" onRequestClose={() => setCompletion(null)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.sheet}>
+            <View style={styles.dragHandle} />
+            <Text style={styles.completionIcon}>✨</Text>
+            <Text style={styles.sheetTitle}>Tarefa concluída</Text>
+            <Text style={styles.sheetSubtitle}>+{completion?.points} pts. {completion?.title}</Text>
+            <View style={styles.positiveBox}>
+              <Text style={styles.positiveText}>{completion?.message}</Text>
+            </View>
+            <Text style={styles.motivationQuestion}>O que te impulsionou agora?</Text>
+            <View style={styles.motivationList}>
+              {motivations.map((item) => (
+                <Chip key={item} label={item} selected={motivation === item} onPress={() => setMotivation(item)} />
+              ))}
+            </View>
+            <Pressable onPress={() => setCompletion(null)} style={({ pressed }) => [styles.modalPrimary, touchFeedback(pressed)]}>
+              <Text style={styles.modalPrimaryText}>{motivation ? 'Obrigada por compartilhar' : 'Continuar'}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+function TaskCard({ task, onComplete, onDelete }: { task: Task; onComplete: (id: string) => void; onDelete: (id: string) => void }) {
+  const difficulty = difficulties.find((item) => item.value === task.difficulty)!;
+  return (
+    <Card style={[styles.taskCard, task.completed && styles.taskCompleted]}>
+      <Pressable onPress={() => onComplete(task.id)} disabled={task.completed} hitSlop={8} style={({ pressed }) => touchFeedback(pressed, task.completed)}>
+        {task.completed
+          ? <CheckCircle2 size={25} color={colors.success} />
+          : <Circle size={25} color={colors.primary} />}
+      </Pressable>
+      <View style={styles.taskBody}>
+        <Text style={[styles.taskTitle, task.completed && styles.taskTitleDone]}>{task.title}</Text>
+        {task.description ? <Text style={styles.taskDesc}>{task.description}</Text> : null}
+        <View style={styles.taskTags}>
+          <Chip label={`+${task.points} pts`} color={difficulty.color} />
+          <Chip label={task.category} color={colors.muted} />
+          {task.completed && <Text style={styles.doneText}>Concluída</Text>}
+        </View>
+      </View>
+      <Pressable onPress={() => onDelete(task.id)} style={({ pressed }) => [styles.deleteButton, touchFeedback(pressed)]}>
+        <Trash2 size={15} color={colors.danger} />
+      </Pressable>
+    </Card>
+  );
+}
+
+function AddTaskModal({
+  visible,
+  title,
+  desc,
+  difficulty,
+  category,
+  onTitle,
+  onDesc,
+  onDifficulty,
+  onCategory,
+  onClose,
+  onSubmit,
+}: {
+  visible: boolean;
+  title: string;
+  desc: string;
+  difficulty: 'easy' | 'medium' | 'hard';
+  category: string;
+  onTitle: (value: string) => void;
+  onDesc: (value: string) => void;
+  onDifficulty: (value: 'easy' | 'medium' | 'hard') => void;
+  onCategory: (value: string) => void;
+  onClose: () => void;
+  onSubmit: () => void;
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.modalOverlay}>
+        <View style={styles.sheet}>
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>Nova Tarefa</Text>
+            <Pressable onPress={onClose} style={({ pressed }) => [styles.closeButton, touchFeedback(pressed)]}>
+              <X size={17} color={colors.primary} />
+            </Pressable>
+          </View>
+          <TextInput value={title} onChangeText={onTitle} placeholder="O que você precisa fazer?" placeholderTextColor={colors.softMuted} style={styles.modalInput} />
+          <TextInput value={desc} onChangeText={onDesc} placeholder="Detalhes adicionais" placeholderTextColor={colors.softMuted} style={styles.modalInput} />
+          <Text style={styles.modalLabel}>Dificuldade e pontos</Text>
+          <View style={styles.diffRow}>
+            {difficulties.map((item) => (
+              <Pressable
+                key={item.value}
+                onPress={() => onDifficulty(item.value)}
+                style={({ pressed }) => [styles.diffButton, { backgroundColor: difficulty === item.value ? item.bg : '#F5F5F5', borderColor: difficulty === item.value ? item.color : 'transparent' }, touchFeedback(pressed)]}
+              >
+                <Text style={[styles.diffLabel, { color: item.color }]}>{item.label}</Text>
+                <Text style={styles.diffPoints}>+{item.points} pts</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.modalLabel}>Categoria</Text>
+          <View style={styles.categoryList}>
+            {categories.map((item) => (
+              <Chip key={item} label={item} selected={category === item} onPress={() => onCategory(item)} />
+            ))}
+          </View>
+          <Pressable disabled={!title.trim()} onPress={onSubmit} style={({ pressed }) => [styles.modalPrimary, touchFeedback(pressed, !title.trim()), !title.trim() && { opacity: 0.45 }]}>
+            <Text style={styles.modalPrimaryText}>Criar Tarefa</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: {
+    gap: 12,
+  },
+  pointsHeader: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.xl,
+    gap: 14,
+    padding: 18,
+  },
+  pointsTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  pointsLabel: {
+    color: 'rgba(255,255,255,0.82)',
+    fontFamily: fonts.body,
+    fontSize: 12,
+  },
+  pointsValue: {
+    color: '#FFFFFF',
+    fontFamily: fonts.headingBold,
+    fontSize: 32,
+  },
+  pointsSuffix: {
+    fontSize: 14,
+  },
+  levelBadge: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    borderRadius: radii.lg,
+    minWidth: 62,
+    padding: 10,
+  },
+  levelCaption: {
+    color: 'rgba(255,255,255,0.82)',
+    fontFamily: fonts.body,
+    fontSize: 10,
+  },
+  levelValue: {
+    color: '#FFFFFF',
+    fontFamily: fonts.headingBold,
+    fontSize: 22,
+  },
+  progressTrack: {
+    backgroundColor: 'rgba(255,255,255,0.3)',
+    borderRadius: 99,
+    height: 7,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    backgroundColor: '#FFFFFF',
+    height: '100%',
+  },
+  weekBanner: {
+    alignItems: 'center',
+    backgroundColor: colors.greenSoft,
+    borderRadius: radii.lg,
+    flexDirection: 'row',
+    gap: 10,
+    padding: 14,
+  },
+  weekText: {
+    color: colors.ink,
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  addButton: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.66)',
+    borderColor: 'rgba(211,148,253,0.62)',
+    borderRadius: radii.lg,
+    borderStyle: 'dashed',
+    borderWidth: 2,
+    flexDirection: 'row',
+    gap: 10,
+    minHeight: 52,
+    paddingHorizontal: 16,
+  },
+  addText: {
+    color: colors.primary,
+    fontFamily: fonts.heading,
+    fontSize: 15,
+  },
+  completedSummary: {
+    alignItems: 'center',
+    backgroundColor: colors.lavender,
+    borderRadius: radii.lg,
+    flexDirection: 'row',
+    gap: 10,
+    padding: 14,
+  },
+  completedSummaryText: {
+    color: colors.ink,
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: 12,
+  },
+  achievementCount: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 13,
+  },
+  achievementGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  achievementCard: {
+    alignItems: 'center',
+    flexBasis: '47%',
+    flexGrow: 1,
+    gap: 8,
+  },
+  achievementIcon: {
+    alignItems: 'center',
+    borderRadius: radii.lg,
+    height: 52,
+    justifyContent: 'center',
+    width: 52,
+  },
+  achievementEmoji: {
+    fontSize: 26,
+  },
+  achievementTitle: {
+    color: colors.ink,
+    fontFamily: fonts.heading,
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  achievementDesc: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 10,
+    lineHeight: 15,
+    textAlign: 'center',
+  },
+  taskCard: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    gap: 12,
+  },
+  taskCompleted: {
+    opacity: 0.72,
+  },
+  taskBody: {
+    flex: 1,
+    gap: 4,
+  },
+  taskTitle: {
+    color: colors.ink,
+    fontFamily: fonts.heading,
+    fontSize: 15,
+  },
+  taskTitleDone: {
+    color: colors.softMuted,
+    textDecorationLine: 'line-through',
+  },
+  taskDesc: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  taskTags: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4,
+  },
+  doneText: {
+    color: colors.success,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 11,
+  },
+  deleteButton: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.68)',
+    borderColor: 'rgba(255,255,255,0.72)',
+    borderWidth: 1,
+    borderRadius: radii.md,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
+  },
+  modalOverlay: {
+    backgroundColor: 'rgba(26,26,46,0.35)',
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    backgroundColor: colors.background,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    gap: 14,
+    padding: 22,
+    paddingBottom: 28,
+    ...shadows.card,
+  },
+  dragHandle: {
+    alignSelf: 'center',
+    backgroundColor: '#E0E0E0',
+    borderRadius: 999,
+    height: 5,
+    width: 44,
+  },
+  sheetHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  sheetTitle: {
+    color: colors.ink,
+    fontFamily: fonts.headingBold,
+    fontSize: 21,
+    textAlign: 'center',
+  },
+  closeButton: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.66)',
+    borderColor: colors.glassBorder,
+    borderWidth: 1,
+    borderRadius: 16,
+    height: 34,
+    justifyContent: 'center',
+    width: 34,
+  },
+  modalInput: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radii.lg,
+    color: colors.ink,
+    fontFamily: fonts.body,
+    fontSize: 16,
+    minHeight: 50,
+    paddingHorizontal: 14,
+  },
+  modalLabel: {
+    color: colors.ink,
+    fontFamily: fonts.heading,
+    fontSize: 14,
+  },
+  diffRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  diffButton: {
+    alignItems: 'center',
+    borderRadius: radii.md,
+    borderWidth: 2,
+    flex: 1,
+    paddingVertical: 10,
+  },
+  diffLabel: {
+    fontFamily: fonts.heading,
+    fontSize: 13,
+  },
+  diffPoints: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 10,
+  },
+  categoryList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  modalPrimary: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(211,148,253,0.86)',
+    borderColor: colors.glassBorder,
+    borderWidth: 1,
+    borderRadius: radii.lg,
+    minHeight: 50,
+    justifyContent: 'center',
+    ...shadows.liquid,
+  },
+  modalPrimaryText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.heading,
+    fontSize: 16,
+  },
+  completionIcon: {
+    fontSize: 42,
+    textAlign: 'center',
+  },
+  sheetSubtitle: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  positiveBox: {
+    backgroundColor: '#F9F5FF',
+    borderRadius: radii.lg,
+    padding: 14,
+  },
+  positiveText: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  motivationQuestion: {
+    color: colors.softMuted,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  motivationList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'center',
+  },
+});

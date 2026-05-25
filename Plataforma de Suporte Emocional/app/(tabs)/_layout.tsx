@@ -1,0 +1,132 @@
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Redirect, Tabs } from 'expo-router';
+import { AlertTriangle, CheckSquare, Heart, Home, Smile, User } from 'lucide-react-native';
+import { AppHeader, LoadingScreen } from '../../src/mobile/components/ui';
+import { useApp } from '../../src/mobile/context/AppContext';
+import { colors, fonts, shadows } from '../../src/mobile/theme';
+
+export default function TabsLayout() {
+  const { isHydrated, isLoggedIn, user } = useApp();
+  const initials = user.name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase();
+
+  if (!isHydrated) return <LoadingScreen />;
+  if (!isLoggedIn) return <Redirect href="/login" />;
+
+  return (
+    <Tabs
+      screenOptions={({ route }) => ({
+        header: ({ options }) => <AppHeader title={(options.title as string) || route.name} initials={initials} />,
+        tabBarActiveTintColor: route.name === 'crise' ? colors.danger : colors.primary,
+        tabBarInactiveTintColor: colors.softMuted,
+        tabBarLabelStyle: styles.tabLabel,
+        tabBarStyle: styles.tabBar,
+        tabBarItemStyle: styles.tabItem,
+      })}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Início',
+          tabBarLabel: 'Início',
+          tabBarIcon: ({ color }) => <Home size={21} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="humor"
+        options={{
+          title: 'Regulador de Humor',
+          tabBarLabel: 'Humor',
+          tabBarIcon: ({ color }) => <Smile size={21} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="crise"
+        options={{
+          title: 'Central de Crise',
+          tabBarLabel: '',
+          tabBarIcon: ({ focused }) => (
+            <View style={[styles.sosButton, focused && { backgroundColor: '#B91C1C' }]}>
+              <AlertTriangle size={17} color="#FFFFFF" />
+              <Text style={styles.sosText}>SOS</Text>
+            </View>
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="tarefas"
+        options={{
+          title: 'Minhas Tarefas',
+          tabBarLabel: 'Tarefas',
+          tabBarIcon: ({ color }) => <CheckSquare size={21} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="bem-estar"
+        options={{
+          title: 'Bem-estar',
+          tabBarLabel: 'Zen',
+          tabBarIcon: ({ color }) => <Heart size={21} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="perfil"
+        options={{
+          title: 'Meu Perfil',
+          tabBarLabel: 'Perfil',
+          tabBarIcon: ({ color }) => <User size={21} color={color} />,
+        }}
+      />
+    </Tabs>
+  );
+}
+
+const styles = StyleSheet.create({
+  tabBar: {
+    alignSelf: 'center',
+    backgroundColor: 'rgba(250,250,250,0.96)',
+    borderColor: colors.glassBorder,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopColor: colors.glassBorder,
+    borderWidth: 1,
+    height: 82,
+    marginBottom: 0,
+    maxWidth: 430,
+    paddingBottom: 18,
+    paddingTop: 8,
+    width: '100%',
+    ...shadows.glass,
+  },
+  tabItem: {
+    borderRadius: 22,
+    minWidth: 50,
+  },
+  tabLabel: {
+    fontFamily: fonts.heading,
+    fontSize: 11,
+  },
+  sosButton: {
+    alignItems: 'center',
+    backgroundColor: colors.danger,
+    borderColor: 'rgba(255,255,255,0.72)',
+    borderWidth: 1,
+    borderRadius: 27,
+    height: 54,
+    justifyContent: 'center',
+    marginBottom: 16,
+    shadowColor: colors.danger,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    width: 54,
+  },
+  sosText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.headingBold,
+    fontSize: 9,
+    marginTop: -1,
+  },
+});
