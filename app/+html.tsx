@@ -1,5 +1,7 @@
 import React, { PropsWithChildren } from 'react';
 import { ScrollViewStyleReset } from 'expo-router/html';
+import { colors } from '../src/mobile/theme';
+import { serenaFaviconHref } from '../src/mobile/brandAssets';
 
 export default function Root({ children }: PropsWithChildren) {
   return (
@@ -10,6 +12,7 @@ export default function Root({ children }: PropsWithChildren) {
           name="viewport"
           content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
         />
+        <link rel="icon" type="image/svg+xml" href={serenaFaviconHref} />
         <ScrollViewStyleReset />
         <style dangerouslySetInnerHTML={{
           __html: `
@@ -17,7 +20,7 @@ export default function Root({ children }: PropsWithChildren) {
               min-height: 100%;
               min-height: 100dvh;
               overflow-x: hidden;
-              background: #FAFAFA;
+              background: ${colors.background};
               touch-action: manipulation;
             }
             body {

@@ -11,6 +11,7 @@ interface Protocol {
   subtitle: string;
   color: string;
   bg: string;
+  fill: string;
   icon: React.ReactNode;
   steps: { title: string; instruction: string; emoji: string }[];
 }
@@ -20,9 +21,10 @@ const protocols: Protocol[] = [
     id: 'grounding',
     title: 'Técnica 5-4-3-2-1',
     subtitle: 'Ancoragem no presente',
-    color: colors.info,
+    color: colors.infoStrong,
+    fill: colors.info,
     bg: colors.blueSoft,
-    icon: <Anchor size={22} color={colors.info} />,
+    icon: <Anchor size={22} color={colors.infoStrong} />,
     steps: [
       { title: '5 coisas que você vê', instruction: 'Olhe ao redor e nomeie 5 objetos. Observe cor, forma e tamanho.', emoji: '👁️' },
       { title: '4 coisas que você toca', instruction: 'Toque quatro superfícies. Sinta textura, temperatura e peso.', emoji: '✋' },
@@ -35,9 +37,10 @@ const protocols: Protocol[] = [
     id: 'breathing',
     title: 'Respiração Quadrada',
     subtitle: 'Acalmar o sistema nervoso',
-    color: colors.primary,
+    color: colors.primaryStrong,
+    fill: colors.primary,
     bg: colors.lavender,
-    icon: <Wind size={22} color={colors.primary} />,
+    icon: <Wind size={22} color={colors.primaryStrong} />,
     steps: [
       { title: 'Prepare a postura', instruction: 'Sente-se com apoio, solte os ombros e apoie os pés no chão.', emoji: '🪑' },
       { title: 'Inspire em 4', instruction: 'Inspire lentamente pelo nariz contando até quatro.', emoji: '🌬️' },
@@ -50,9 +53,10 @@ const protocols: Protocol[] = [
     id: 'panic',
     title: 'Ataque de Pânico',
     subtitle: 'Protocolo de emergência',
-    color: colors.secondary,
+    color: colors.secondaryStrong,
+    fill: colors.secondary,
     bg: colors.pinkSoft,
-    icon: <Heart size={22} color={colors.secondary} />,
+    icon: <Heart size={22} color={colors.secondaryStrong} />,
     steps: [
       { title: 'Reconheça', instruction: 'É intenso, mas passa. Seu corpo está reagindo ao estresse.', emoji: '💙' },
       { title: 'Mude de posição', instruction: 'Sente ou deite. Apoie os pés e perceba o suporte sob você.', emoji: '🪑' },
@@ -66,6 +70,7 @@ const protocols: Protocol[] = [
     title: 'Reestruturação Cognitiva',
     subtitle: 'Desafiar pensamentos ansiosos',
     color: colors.warning,
+    fill: colors.warningAccent,
     bg: colors.yellowSoft,
     icon: <Brain size={22} color={colors.warning} />,
     steps: [
@@ -119,7 +124,7 @@ export function CrisisScreen() {
         ))}
       </View>
 
-      <GradientButton label="Respiração Guiada" onPress={() => router.push('/bem-estar')} icon={<Wind size={20} color="#FFFFFF" />} />
+      <GradientButton label="Respiração Guiada" onPress={() => router.push('/bem-estar')} icon={<Wind size={20} color={colors.onAccent} />} />
 
       <Text style={styles.sectionTitle}>Protocolos de Apoio</Text>
       <View style={styles.stack}>
@@ -165,9 +170,9 @@ function ProtocolCard({
               <Pressable
                 key={index}
                 onPress={() => setActiveStep(index)}
-                style={({ pressed }) => [styles.stepButton, { backgroundColor: activeStep === index ? protocol.color : protocol.bg }, touchFeedback(pressed)]}
+                style={({ pressed }) => [styles.stepButton, { backgroundColor: activeStep === index ? protocol.fill : protocol.bg }, touchFeedback(pressed)]}
               >
-                <Text style={[styles.stepButtonText, { color: activeStep === index ? '#FFFFFF' : protocol.color }]}>{index + 1}</Text>
+                <Text style={[styles.stepButtonText, { color: activeStep === index ? colors.onAccent : protocol.color }]}>{index + 1}</Text>
               </Pressable>
             ))}
           </View>
@@ -181,7 +186,7 @@ function ProtocolCard({
               <Text style={[styles.stepActionText, { color: protocol.color }]}>Anterior</Text>
             </Pressable>
             <Pressable disabled={activeStep === protocol.steps.length - 1} onPress={() => setActiveStep((value) => Math.min(protocol.steps.length - 1, value + 1))} style={({ pressed }) => [styles.stepAction, { backgroundColor: protocol.color }, touchFeedback(pressed, activeStep === protocol.steps.length - 1), activeStep === protocol.steps.length - 1 && { opacity: 0.35 }]}>
-              <Text style={[styles.stepActionText, { color: '#FFFFFF' }]}>Próximo</Text>
+              <Text style={[styles.stepActionText, { color: colors.onAccent }]}>Próximo</Text>
             </Pressable>
           </View>
         </View>
@@ -244,12 +249,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   numberText: {
-    color: '#FFFFFF',
+    color: colors.onDanger,
     fontFamily: fonts.headingBold,
     fontSize: 16,
   },
   protocolCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: radii.lg,
     overflow: 'hidden',
     ...shadows.card,

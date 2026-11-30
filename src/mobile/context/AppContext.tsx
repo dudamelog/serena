@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { readJson, removeKey, writeJson } from '../storage';
 import { ApiError, loginUser, registerUser, resendVerificationCode, verifyEmail, verifyLoginCode } from '../services/api';
+import { colors } from '../theme';
 
 export interface MoodEntry {
   id: string;
@@ -95,12 +96,12 @@ const defaultUser: User = {
 };
 
 const achievementsTemplate: Achievement[] = [
-  { id: 'a1', title: 'Primeiro Passo', description: 'Complete sua primeira tarefa', icon: '🌱', unlocked: false, pointsRequired: 10, color: '#28A745' },
-  { id: 'a2', title: 'Em Ritmo', description: 'Acumule 100 pontos', icon: '🎵', unlocked: false, pointsRequired: 100, color: '#78CFFD' },
-  { id: 'a3', title: 'Produtiva', description: 'Acumule 250 pontos', icon: '⚡', unlocked: false, pointsRequired: 250, color: '#FD80DC' },
-  { id: 'a4', title: 'Focada', description: 'Acumule 500 pontos', icon: '🎯', unlocked: false, pointsRequired: 500, color: '#D394FD' },
-  { id: 'a5', title: 'Equilibrada', description: 'Acumule 1000 pontos', icon: '⚖️', unlocked: false, pointsRequired: 1000, color: '#E6A817' },
-  { id: 'a6', title: 'Mestre do Foco', description: 'Acumule 2500 pontos', icon: '🏆', unlocked: false, pointsRequired: 2500, color: '#D394FD' },
+  { id: 'a1', title: 'Primeiro Passo', description: 'Complete sua primeira tarefa', icon: '🌱', unlocked: false, pointsRequired: 10, color: colors.success },
+  { id: 'a2', title: 'Em Ritmo', description: 'Acumule 100 pontos', icon: '🎵', unlocked: false, pointsRequired: 100, color: colors.info },
+  { id: 'a3', title: 'Produtiva', description: 'Acumule 250 pontos', icon: '⚡', unlocked: false, pointsRequired: 250, color: colors.secondary },
+  { id: 'a4', title: 'Focada', description: 'Acumule 500 pontos', icon: '🎯', unlocked: false, pointsRequired: 500, color: colors.primary },
+  { id: 'a5', title: 'Equilibrada', description: 'Acumule 1000 pontos', icon: '⚖️', unlocked: false, pointsRequired: 1000, color: colors.warning },
+  { id: 'a6', title: 'Mestre do Foco', description: 'Acumule 2500 pontos', icon: '🏆', unlocked: false, pointsRequired: 2500, color: colors.brand },
 ];
 
 const defaultMoodEntries: MoodEntry[] = [

@@ -30,7 +30,7 @@ export function ProfileScreen() {
   return (
     <ScreenScroll>
       <View style={styles.profileHero}>
-        <Logo size={72} />
+        <Logo size={40} variant="wordmark" />
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{initials}</Text>
         </View>
@@ -42,10 +42,10 @@ export function ProfileScreen() {
       </View>
 
       <View style={styles.statsGrid}>
-        <StatBox icon={<Star size={20} color={colors.primary} />} value={user.points} label="Pontos totais" color={colors.lavender} style={styles.statHalf} />
+        <StatBox icon={<Star size={20} color={colors.primaryStrong} />} value={user.points} label="Pontos totais" color={colors.lavender} style={styles.statHalf} />
         <StatBox icon={<Flame size={20} color={colors.warning} />} value={`${user.streak} dias`} label="Sequência" color={colors.yellowSoft} style={styles.statHalf} />
         <StatBox icon={<CheckSquare size={20} color={colors.success} />} value={completedTasks} label="Tarefas" color={colors.greenSoft} style={styles.statHalf} />
-        <StatBox icon={<Wind size={20} color={colors.info} />} value={user.breathingSessions} label="Respiração" color={colors.blueSoft} style={styles.statHalf} />
+        <StatBox icon={<Wind size={20} color={colors.infoStrong} />} value={user.breathingSessions} label="Respiração" color={colors.blueSoft} style={styles.statHalf} />
       </View>
 
       <Card>
@@ -59,7 +59,7 @@ export function ProfileScreen() {
               key={achievement.id}
               style={[
                 styles.achievementIcon,
-                { backgroundColor: achievement.unlocked ? `${achievement.color}22` : '#F0F0F0' },
+                { backgroundColor: achievement.unlocked ? `${achievement.color}22` : colors.surfaceMuted },
                 !achievement.unlocked && { opacity: 0.45 },
               ]}
             >
@@ -72,20 +72,20 @@ export function ProfileScreen() {
       <Card>
         <Text style={styles.cardTitle}>Resumo de Humor</Text>
         <View style={styles.moodSummary}>
-          <SummaryTile value={moodEntries.length} label="Registros" bg={colors.lavender} color={colors.primary} />
+          <SummaryTile value={moodEntries.length} label="Registros" bg={colors.lavender} color={colors.primaryStrong} />
           <SummaryTile
             value={moodEntries.length ? (moodEntries.reduce((sum, entry) => sum + entry.mood, 0) / moodEntries.length).toFixed(1) : '-'}
             label="Média"
             bg={colors.greenSoft}
             color={colors.success}
           />
-          <SummaryTile value={user.streak} label="Sequência" bg={colors.blueSoft} color={colors.info} />
+          <SummaryTile value={user.streak} label="Sequência" bg={colors.blueSoft} color={colors.infoStrong} />
         </View>
       </Card>
 
       <Card style={{ padding: 0, overflow: 'hidden' }}>
-        <SettingRow icon={<Bell size={18} color={colors.primary} />} label="Notificações" desc="Lembretes diários" bg={colors.lavender} />
-        <SettingRow icon={<Shield size={18} color={colors.info} />} label="Privacidade e Dados" desc="Conforme a LGPD" bg={colors.blueSoft} />
+        <SettingRow icon={<Bell size={18} color={colors.primaryStrong} />} label="Notificações" desc="Lembretes diários" bg={colors.lavender} />
+        <SettingRow icon={<Shield size={18} color={colors.infoStrong} />} label="Privacidade e Dados" desc="Conforme a LGPD" bg={colors.blueSoft} />
         <SettingRow icon={<Download size={18} color={colors.success} />} label="Exportar Humor CSV" desc="Endpoint /exports/mood.csv" bg={colors.greenSoft} onPress={() => openExport('/exports/mood.csv')} />
         <SettingRow icon={<Download size={18} color={colors.success} />} label="Relatório PDF" desc="Endpoint /exports/user-report.pdf" bg={colors.greenSoft} onPress={() => openExport('/exports/user-report.pdf')} />
       </Card>
@@ -151,13 +151,13 @@ function SummaryTile({ value, label, bg, color }: { value: string | number; labe
 const styles = StyleSheet.create({
   profileHero: {
     alignItems: 'center',
-    backgroundColor: colors.lavender,
+    backgroundColor: colors.brandSoft,
     borderRadius: radii.xl,
     padding: 22,
   },
   avatar: {
     alignItems: 'center',
-    backgroundColor: colors.primary,
+    backgroundColor: colors.brand,
     borderRadius: 24,
     height: 74,
     justifyContent: 'center',
@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
     width: 74,
   },
   avatarText: {
-    color: '#FFFFFF',
+    color: colors.onAccent,
     fontFamily: fonts.headingBold,
     fontSize: 28,
   },
@@ -182,14 +182,14 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   levelPill: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.brand,
     borderRadius: radii.pill,
     marginTop: 12,
     paddingHorizontal: 14,
     paddingVertical: 7,
   },
   levelPillText: {
-    color: '#FFFFFF',
+    color: colors.onAccent,
     fontFamily: fonts.heading,
     fontSize: 14,
   },
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
   },
   settingRow: {
     alignItems: 'center',
-    borderBottomColor: '#F2F2F5',
+    borderBottomColor: colors.surfaceMuted,
     borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     gap: 12,
@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cancelText: {
-    color: colors.primary,
+    color: colors.primaryStrong,
     fontFamily: fonts.heading,
   },
   confirmButton: {
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   confirmText: {
-    color: '#FFFFFF',
+    color: colors.onDanger,
     fontFamily: fonts.heading,
   },
   footer: {

@@ -22,7 +22,9 @@ Pastas principais:
 .
 ├── app/                         # Rotas do Expo Router
 ├── src/mobile/                  # Componentes, telas, contexto e servicos do app
-├── src/imports/image-2.png      # Logo oficial usada no app
+├── logo serena/                # Ativos vetoriais oficiais da marca
+│   ├── Ativo 1.svg             # Assinatura Serena
+│   └── Ativo 2.svg             # Símbolo isolado
 ├── server/                      # API Express, Prisma, MySQL e Resend
 ├── scripts/serve-web.mjs        # Servidor estatico da versao web exportada
 └── TUTORIAL_EXECUCAO_E_LOGICA.md
@@ -310,6 +312,7 @@ Arquivos principais:
 ```text
 src/mobile/theme.ts
 src/mobile/components/ui.tsx
+src/mobile/components/SerenaLogo.tsx
 ```
 
 `theme.ts` centraliza:
@@ -333,13 +336,14 @@ src/mobile/components/ui.tsx
 - `Chip`
 - `MiniBars`
 
-O app usa a logo:
+O app renderiza as duas variantes vetoriais oficiais:
 
 ```text
-src/imports/image-2.png
+logo serena/Ativo 1.svg
+logo serena/Ativo 2.svg
 ```
 
-Ela aparece no login, header e perfil.
+`SerenaLogo.tsx` preserva os paths, as proporções e os preenchimentos dos SVGs. A assinatura aparece em login, carregamento e perfil; o símbolo isolado aparece no header e nos ícones da aplicação.
 
 ### Animacoes de toque
 

@@ -17,7 +17,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={({ route }) => ({
         header: ({ options }) => <AppHeader title={(options.title as string) || route.name} initials={initials} />,
-        tabBarActiveTintColor: route.name === 'crise' ? colors.danger : colors.primary,
+        tabBarActiveTintColor: route.name === 'crise' ? colors.danger : colors.brandStrong,
         tabBarInactiveTintColor: colors.softMuted,
         tabBarLabelStyle: styles.tabLabel,
         tabBarStyle: styles.tabBar,
@@ -46,8 +46,8 @@ export default function TabsLayout() {
           title: 'Central de Crise',
           tabBarLabel: '',
           tabBarIcon: ({ focused }) => (
-            <View style={[styles.sosButton, focused && { backgroundColor: '#B91C1C' }]}>
-              <AlertTriangle size={17} color="#FFFFFF" />
+            <View style={[styles.sosButton, focused && { backgroundColor: colors.brandInk }]}>
+              <AlertTriangle size={17} color={colors.onDanger} />
               <Text style={styles.sosText}>SOS</Text>
             </View>
           ),
@@ -84,7 +84,7 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   tabBar: {
     alignSelf: 'center',
-    backgroundColor: 'rgba(250,250,250,0.96)',
+    backgroundColor: colors.glassStrong,
     borderColor: colors.glassBorder,
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   sosButton: {
     alignItems: 'center',
     backgroundColor: colors.danger,
-    borderColor: 'rgba(255,255,255,0.72)',
+    borderColor: colors.glassBorder,
     borderWidth: 1,
     borderRadius: 27,
     height: 54,
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     width: 54,
   },
   sosText: {
-    color: '#FFFFFF',
+    color: colors.onDanger,
     fontFamily: fonts.headingBold,
     fontSize: 9,
     marginTop: -1,

@@ -1,8 +1,6 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  Image,
-  ImageStyle,
   Pressable,
   ScrollView,
   StyleProp,
@@ -13,50 +11,27 @@ import {
   ViewStyle,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Bell, ChevronRight, User } from 'lucide-react-native';
+import { Bell, ChevronRight } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, fonts, radii, shadows } from '../theme';
+import { colors, fonts, gradients, radii, shadows } from '../theme';
+import { Logo } from './SerenaLogo';
 
-const logoAsset = require('../../imports/image-2.png');
-
-export function Logo({
-  size = 34,
-  showText = false,
-  textColor = colors.ink,
-}: {
-  size?: number;
-  showText?: boolean;
-  textColor?: string;
-}) {
-  return (
-    <View style={styles.logoWrap}>
-      <Image
-        source={logoAsset}
-        resizeMode="contain"
-        style={{ width: size, height: size } as ImageStyle}
-        accessibilityLabel="Logo Serena"
-      />
-      {showText && (
-        <Text style={[styles.logoText, { color: textColor, fontSize: Math.max(18, size * 0.48) }]}>
-          Serena
-        </Text>
-      )}
-    </View>
-  );
-}
+export { Logo } from './SerenaLogo';
 
 export function AppHeader({ title, initials }: { title: string; initials: string }) {
   return (
     <SafeAreaView edges={['top']} style={styles.headerSafe}>
       <View style={styles.header}>
         <View style={styles.headerTitleWrap}>
-          <Logo size={34} />
+          <View style={styles.brandMark}>
+            <Logo size={28} variant="symbol" />
+          </View>
           <Text numberOfLines={1} style={styles.headerTitle}>{title}</Text>
         </View>
         <View style={styles.headerActions}>
           <Pressable accessibilityLabel="Notificações" style={({ pressed }) => [styles.iconButton, touchFeedback(pressed)]}>
-            <Bell size={18} color={colors.primary} />
+            <Bell size={18} color={colors.primaryStrong} />
           </Pressable>
           <Pressable
             accessibilityLabel="Perfil"
@@ -74,8 +49,8 @@ export function AppHeader({ title, initials }: { title: string; initials: string
 export function LoadingScreen() {
   return (
     <View style={styles.loading}>
-      <Logo size={76} showText />
-      <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
+      <Logo size={48} variant="wordmark" />
+      <ActivityIndicator color={colors.primaryStrong} style={{ marginTop: 20 }} />
     </View>
   );
 }
@@ -129,7 +104,7 @@ export function GradientButton({
       onPress={onPress}
       style={({ pressed }) => [touchFeedback(pressed, disabled), disabled && styles.disabled, style]}
     >
-      <LinearGradient colors={['rgba(211,148,253,0.88)', 'rgba(120,207,253,0.88)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.gradientButton}>
+      <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.gradientButton}>
         <Text style={styles.gradientButtonText}>{label}</Text>
         {icon}
       </LinearGradient>
@@ -152,7 +127,7 @@ export function SectionTitle({
       {action && onAction && (
         <Pressable onPress={onAction} style={({ pressed }) => [styles.sectionAction, touchFeedback(pressed)]}>
           <Text style={styles.sectionActionText}>{action}</Text>
-          <ChevronRight size={14} color={colors.primary} />
+          <ChevronRight size={14} color={colors.primaryStrong} />
         </Pressable>
       )}
     </View>
@@ -224,7 +199,7 @@ export function Chip({
   label,
   selected,
   onPress,
-  color = colors.primary,
+  color = colors.primaryStrong,
 }: {
   label: string;
   selected?: boolean;
@@ -235,7 +210,7 @@ export function Chip({
     <Pressable
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [styles.chip, selected ? { backgroundColor: color } : undefined, onPress && touchFeedback(pressed)]}
+      style={({ pressed }) => [styles.chip, selected ? { backgroundColor: colors.primary } : undefined, onPress && touchFeedback(pressed)]}
     >
       <Text style={[styles.chipText, selected ? styles.chipTextSelected : { color }]}>
         {label}
@@ -244,7 +219,7 @@ export function Chip({
   );
 }
 
-export function MiniBars({ values, color = colors.primary }: { values: (number | null)[]; color?: string }) {
+export function MiniBars({ values, color = colors.primaryStrong }: { values: (number | null)[]; color?: string }) {
   const max = Math.max(5, ...values.map((value) => value ?? 0));
   return (
     <View style={styles.bars}>
@@ -255,7 +230,7 @@ export function MiniBars({ values, color = colors.primary }: { values: (number |
               styles.bar,
               {
                 height: value ? `${Math.max(15, (value / max) * 100)}%` : 8,
-                backgroundColor: value ? color : '#E8E8F2',
+                backgroundColor: value ? color : colors.surfaceMuted,
               },
             ]}
           />
@@ -323,7 +298,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   headerSafe: {
-    backgroundColor: 'rgba(250,250,250,0.72)',
+    backgroundColor: colors.glassStrong,
     borderBottomColor: colors.glassBorder,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
@@ -344,8 +319,16 @@ const styles = StyleSheet.create({
     gap: 8,
     minWidth: 0,
   },
+  brandMark: {
+    alignItems: 'center',
+    backgroundColor: colors.brandInk,
+    borderRadius: 14,
+    height: 38,
+    justifyContent: 'center',
+    width: 38,
+  },
   headerTitle: {
-    color: colors.ink,
+    color: colors.brandInk,
     flex: 1,
     fontFamily: fonts.heading,
     fontSize: 18,
@@ -369,7 +352,7 @@ const styles = StyleSheet.create({
   },
   avatarButton: {
     alignItems: 'center',
-    backgroundColor: 'rgba(211,148,253,0.72)',
+    backgroundColor: colors.brand,
     borderColor: colors.glassBorder,
     borderWidth: 1,
     borderRadius: 18,
@@ -381,7 +364,7 @@ const styles = StyleSheet.create({
   },
   avatarText: {
     backgroundColor: 'transparent',
-    color: '#FFFFFF',
+    color: colors.onAccent,
     fontFamily: fonts.heading,
     fontSize: 13,
     height: 36,
@@ -392,17 +375,9 @@ const styles = StyleSheet.create({
   },
   loading: {
     alignItems: 'center',
-    backgroundColor: colors.background,
+    backgroundColor: colors.brandSoft,
     flex: 1,
     justifyContent: 'center',
-  },
-  logoWrap: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 8,
-  },
-  logoText: {
-    fontFamily: fonts.headingBold,
   },
   card: {
     backgroundColor: colors.glassStrong,
@@ -414,7 +389,7 @@ const styles = StyleSheet.create({
   },
   gradientButton: {
     alignItems: 'center',
-    borderColor: 'rgba(255,255,255,0.72)',
+    borderColor: colors.glassBorder,
     borderWidth: 1,
     borderRadius: radii.lg,
     flexDirection: 'row',
@@ -425,7 +400,7 @@ const styles = StyleSheet.create({
     ...shadows.liquid,
   },
   gradientButtonText: {
-    color: '#FFFFFF',
+    color: colors.onAccent,
     fontFamily: fonts.heading,
     fontSize: 17,
   },
@@ -451,7 +426,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   sectionActionText: {
-    color: colors.primary,
+    color: colors.primaryStrong,
     fontFamily: fonts.bodySemiBold,
     fontSize: 12,
   },
@@ -473,7 +448,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   segmentSelected: {
-    backgroundColor: 'rgba(211,148,253,0.82)',
+    backgroundColor: colors.primary,
     ...shadows.glass,
   },
   segmentText: {
@@ -482,7 +457,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   segmentTextSelected: {
-    color: '#FFFFFF',
+    color: colors.onAccent,
   },
   statBox: {
     alignItems: 'center',
@@ -529,7 +504,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   chip: {
-    backgroundColor: 'rgba(255,255,255,0.58)',
+    backgroundColor: colors.glass,
     borderColor: colors.glassBorder,
     borderWidth: 1,
     borderRadius: radii.pill,
@@ -541,7 +516,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   chipTextSelected: {
-    color: '#FFFFFF',
+    color: colors.onAccent,
   },
   bars: {
     alignItems: 'flex-end',
@@ -552,7 +527,7 @@ const styles = StyleSheet.create({
   },
   barSlot: {
     alignItems: 'center',
-    backgroundColor: '#F7F5FF',
+    backgroundColor: colors.surfaceMuted,
     borderRadius: radii.pill,
     flex: 1,
     height: '100%',

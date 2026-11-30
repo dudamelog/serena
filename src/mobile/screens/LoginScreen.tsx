@@ -15,7 +15,7 @@ import { ArrowRight, Eye, EyeOff, Lock, Mail, Shield, User } from 'lucide-react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Logo, commonText, touchFeedback } from '../components/ui';
 import { useApp } from '../context/AppContext';
-import { colors, fonts, radii, shadows } from '../theme';
+import { colors, fonts, gradients, radii, shadows } from '../theme';
 
 type Step = 'login' | 'register' | '2fa';
 
@@ -86,13 +86,15 @@ export function LoginScreen() {
   };
 
   return (
-    <LinearGradient colors={['#EDE0FF', '#E8F4FF', '#FFE0F5']} style={styles.background}>
+    <LinearGradient colors={gradients.ambient} style={styles.background}>
       <SafeAreaView style={styles.safe}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <View style={styles.panel}>
-              <LinearGradient colors={[colors.primary, colors.info]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-                <Logo size={80} showText textColor="#FFFFFF" />
+              <LinearGradient colors={gradients.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+                <View style={styles.heroLogo}>
+                  <Logo size={42} variant="wordmark" />
+                </View>
                 <Text style={styles.heroSubtitle}>Sua jornada de autogestão começa aqui</Text>
               </LinearGradient>
 
@@ -100,14 +102,14 @@ export function LoginScreen() {
                 {step === '2fa' ? (
                   <>
                     <View style={styles.shieldIcon}>
-                      <Shield size={30} color={colors.primary} />
+                      <Shield size={30} color={colors.primaryStrong} />
                     </View>
                     <Text style={styles.formTitle}>Verificação por e-mail</Text>
                     <Text style={styles.formHint}>
                       Enviamos um código para {pendingAuth?.email || email}.
                     </Text>
                     <InputRow
-                      icon={<Shield size={18} color={colors.primary} />}
+                      icon={<Shield size={18} color={colors.primaryStrong} />}
                       value={code}
                       onChangeText={(value) => setCode(value.replace(/\D/g, '').slice(0, 6))}
                       placeholder="000000"
@@ -132,8 +134,8 @@ export function LoginScreen() {
                   <>
                     <Text style={styles.formTitle}>Criar conta</Text>
                     <View style={styles.inputStack}>
-                      <InputRow icon={<User size={18} color={colors.primary} />} value={name} onChangeText={setName} placeholder="Seu nome" autoCapitalize="words" />
-                      <InputRow icon={<Mail size={18} color={colors.primary} />} value={email} onChangeText={setEmail} placeholder="seu@email.com" keyboardType="email-address" autoCapitalize="none" />
+                      <InputRow icon={<User size={18} color={colors.primaryStrong} />} value={name} onChangeText={setName} placeholder="Seu nome" autoCapitalize="words" />
+                      <InputRow icon={<Mail size={18} color={colors.primaryStrong} />} value={email} onChangeText={setEmail} placeholder="seu@email.com" keyboardType="email-address" autoCapitalize="none" />
                       <PasswordInput value={password} onChangeText={setPassword} visible={showPassword} onToggle={() => setShowPassword((value) => !value)} />
                     </View>
                     {error ? <Text style={commonText.error}>{error}</Text> : null}
@@ -146,7 +148,7 @@ export function LoginScreen() {
                   <>
                     <Text style={styles.formTitle}>Bem-vindo(a)</Text>
                     <View style={styles.inputStack}>
-                      <InputRow icon={<Mail size={18} color={colors.primary} />} value={email} onChangeText={setEmail} placeholder="seu@email.com" keyboardType="email-address" autoCapitalize="none" />
+                      <InputRow icon={<Mail size={18} color={colors.primaryStrong} />} value={email} onChangeText={setEmail} placeholder="seu@email.com" keyboardType="email-address" autoCapitalize="none" />
                       <PasswordInput value={password} onChangeText={setPassword} visible={showPassword} onToggle={() => setShowPassword((value) => !value)} />
                     </View>
                     <Pressable style={({ pressed }) => [styles.forgotButton, touchFeedback(pressed)]}>
@@ -171,9 +173,9 @@ export function LoginScreen() {
 function PrimaryAction({ label, loading, onPress }: { label: string; loading: boolean; onPress: () => void }) {
   return (
     <Pressable disabled={loading} onPress={onPress} style={({ pressed }) => [touchFeedback(pressed, loading), loading && styles.disabled]}>
-      <LinearGradient colors={[colors.primary, colors.info]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.primaryAction}>
+      <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.primaryAction}>
         <Text style={styles.primaryText}>{loading ? 'Aguarde...' : label}</Text>
-        <ArrowRight size={18} color="#FFFFFF" />
+        <ArrowRight size={18} color={colors.onAccent} />
       </LinearGradient>
     </Pressable>
   );
@@ -192,7 +194,7 @@ function PasswordInput({
 }) {
   return (
     <View style={styles.inputRow}>
-      <Lock size={18} color={colors.primary} />
+      <Lock size={18} color={colors.primaryStrong} />
       <TextInput
         value={value}
         onChangeText={onChangeText}
@@ -258,8 +260,19 @@ const styles = StyleSheet.create({
     paddingBottom: 30,
     paddingTop: 34,
   },
+  heroLogo: {
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderColor: colors.glassBorder,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    justifyContent: 'center',
+    minHeight: 64,
+    paddingHorizontal: 18,
+    ...shadows.card,
+  },
   heroSubtitle: {
-    color: 'rgba(255,255,255,0.9)',
+    color: colors.brandInk,
     fontFamily: fonts.body,
     fontSize: 13,
     marginTop: 8,
@@ -330,7 +343,7 @@ const styles = StyleSheet.create({
   },
   primaryAction: {
     alignItems: 'center',
-    borderColor: 'rgba(255,255,255,0.74)',
+    borderColor: colors.glassBorder,
     borderWidth: 1,
     borderRadius: radii.lg,
     flexDirection: 'row',
@@ -340,7 +353,7 @@ const styles = StyleSheet.create({
     ...shadows.liquid,
   },
   primaryText: {
-    color: '#FFFFFF',
+    color: colors.onAccent,
     fontFamily: fonts.heading,
     fontSize: 17,
   },
@@ -352,7 +365,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   linkText: {
-    color: colors.primary,
+    color: colors.primaryStrong,
     fontFamily: fonts.bodySemiBold,
     fontSize: 13,
   },

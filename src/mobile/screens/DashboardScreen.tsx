@@ -8,7 +8,7 @@ import { colors, fonts, radii, shadows } from '../theme';
 
 const moodLabels: Record<number, string> = { 1: 'Muito ruim', 2: 'Ruim', 3: 'Neutro', 4: 'Bom', 5: 'Ótimo' };
 const moodEmojis: Record<number, string> = { 1: '😔', 2: '😟', 3: '😐', 4: '😊', 5: '😄' };
-const moodColors: Record<number, string> = { 1: colors.danger, 2: colors.secondary, 3: colors.warning, 4: colors.info, 5: colors.success };
+const moodColors: Record<number, string> = { 1: colors.danger, 2: colors.secondaryStrong, 3: colors.warning, 4: colors.infoStrong, 5: colors.success };
 const daysPt = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 export function DashboardScreen() {
@@ -50,13 +50,13 @@ export function DashboardScreen() {
         <GradientButton
           label="Registrar humor"
           onPress={() => router.push('/humor')}
-          icon={<Smile size={22} color="#FFFFFF" />}
+          icon={<Smile size={22} color={colors.onAccent} />}
         />
       )}
 
       <View style={styles.statsRow}>
         <StatBox icon={<Flame size={20} color={colors.warning} />} value={user.streak} label="Dias" color={colors.yellowSoft} />
-        <StatBox icon={<Star size={20} color={colors.primary} />} value={user.points} label="Pontos" color={colors.lavender} />
+        <StatBox icon={<Star size={20} color={colors.primaryStrong} />} value={user.points} label="Pontos" color={colors.lavender} />
         <StatBox icon={<TrendingUp size={20} color={colors.success} />} value={`Nv ${level}`} label="Nível" color={colors.greenSoft} />
       </View>
 
@@ -86,8 +86,8 @@ export function DashboardScreen() {
       <Card>
         <SectionTitle title="Tarefas de hoje" action="Ver" onAction={() => router.push('/tarefas')} />
         <View style={styles.taskSummary}>
-          <SummaryTile value={completedToday} label="Concluídas" color={colors.primary} bg={colors.lavender} />
-          <SummaryTile value={pendingTasks} label="Pendentes" color={colors.secondary} bg={colors.pinkSoft} />
+          <SummaryTile value={completedToday} label="Concluídas" color={colors.primaryStrong} bg={colors.lavender} />
+          <SummaryTile value={pendingTasks} label="Pendentes" color={colors.secondaryStrong} bg={colors.pinkSoft} />
           <SummaryTile
             value={`${tasks.length ? Math.round((tasks.filter((task) => task.completed).length / tasks.length) * 100) : 0}%`}
             label="Total"
@@ -98,9 +98,9 @@ export function DashboardScreen() {
       </Card>
 
       <View style={styles.quickGrid}>
-        <QuickAction icon={<Heart size={22} color={colors.secondary} />} label="Respiração" sublabel="Exercício guiado" bg={colors.pinkSoft} onPress={() => router.push('/bem-estar')} />
+        <QuickAction icon={<Heart size={22} color={colors.secondaryStrong} />} label="Respiração" sublabel="Exercício guiado" bg={colors.pinkSoft} onPress={() => router.push('/bem-estar')} />
         <QuickAction icon={<AlertTriangle size={22} color={colors.danger} />} label="Central SOS" sublabel="Protocolos de crise" bg={colors.redSoft} onPress={() => router.push('/crise')} />
-        <QuickAction icon={<Plus size={22} color={colors.info} />} label="Nova Tarefa" sublabel="Adicionar afazer" bg={colors.blueSoft} onPress={() => router.push('/tarefas')} />
+        <QuickAction icon={<Plus size={22} color={colors.infoStrong} />} label="Nova Tarefa" sublabel="Adicionar afazer" bg={colors.blueSoft} onPress={() => router.push('/tarefas')} />
         <QuickAction icon={<CheckSquare size={22} color={colors.success} />} label="Conquistas" sublabel={`${unlockedCount} desbloqueadas`} bg={colors.greenSoft} onPress={() => router.push('/tarefas')} />
       </View>
     </ScreenScroll>
@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   progressFill: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryStrong,
     borderRadius: 999,
     height: '100%',
   },
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
   },
   quickIcon: {
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.72)',
+    backgroundColor: colors.glass,
     borderRadius: radii.md,
     height: 40,
     justifyContent: 'center',

@@ -11,6 +11,7 @@ interface BreathingPattern {
   description: string;
   benefit: string;
   color: string;
+  fill: string;
   bg: string;
   phases: { name: string; duration: number; instruction: string }[];
 }
@@ -21,7 +22,8 @@ const patterns: BreathingPattern[] = [
     name: 'Respiração Quadrada',
     description: 'Ciclos de 4 segundos',
     benefit: 'Reduz ansiedade e melhora o foco',
-    color: colors.primary,
+    color: colors.primaryStrong,
+    fill: colors.primary,
     bg: colors.lavender,
     phases: [
       { name: 'Inspire', duration: 4, instruction: 'Inspire pelo nariz lentamente.' },
@@ -35,7 +37,8 @@ const patterns: BreathingPattern[] = [
     name: 'Técnica 4-7-8',
     description: 'Inspire 4, segure 7, expire 8',
     benefit: 'Ativa o sistema parassimpático',
-    color: colors.info,
+    color: colors.infoStrong,
+    fill: colors.info,
     bg: colors.blueSoft,
     phases: [
       { name: 'Inspire', duration: 4, instruction: 'Inspire pelo nariz contando até quatro.' },
@@ -48,7 +51,8 @@ const patterns: BreathingPattern[] = [
     name: 'Respiração Calmante',
     description: 'Expire por mais tempo',
     benefit: 'Acalma o sistema nervoso rapidamente',
-    color: colors.secondary,
+    color: colors.secondaryStrong,
+    fill: colors.secondary,
     bg: colors.pinkSoft,
     phases: [
       { name: 'Inspire', duration: 4, instruction: 'Respire fundo pelo nariz.' },
@@ -247,7 +251,7 @@ export function WellbeingScreen() {
               style={({ pressed }) => [
                 styles.patternCard,
                 {
-                  backgroundColor: selectedPattern.id === pattern.id ? pattern.bg : '#F5F5F5',
+                  backgroundColor: selectedPattern.id === pattern.id ? pattern.bg : colors.surfaceMuted,
                   borderColor: selectedPattern.id === pattern.id ? pattern.color : 'transparent',
                 },
                 touchFeedback(pressed, isRunning),
@@ -267,8 +271,8 @@ export function WellbeingScreen() {
             style={[
               styles.outerCircle,
               {
-                borderColor: `${selectedPattern.color}30`,
-                backgroundColor: `${selectedPattern.color}12`,
+                borderColor: `${selectedPattern.fill}30`,
+                backgroundColor: `${selectedPattern.fill}12`,
                 opacity: haloOpacity,
                 transform: [{ scale: haloScale }],
               },
@@ -278,8 +282,8 @@ export function WellbeingScreen() {
             style={[
               styles.mainCircle,
               {
-                backgroundColor: selectedPattern.color,
-                shadowColor: selectedPattern.color,
+                backgroundColor: selectedPattern.fill,
+                shadowColor: selectedPattern.fill,
                 transform: [{ scale: breathScale }],
               },
             ]}
@@ -288,9 +292,9 @@ export function WellbeingScreen() {
             {isRunning ? (
               <Text style={styles.circleCount}>{countdown}</Text>
             ) : sessionDone ? (
-              <Check size={38} color="#FFFFFF" strokeWidth={3} />
+              <Check size={38} color={colors.onAccent} strokeWidth={3} />
             ) : (
-              <Play size={38} color="#FFFFFF" fill="#FFFFFF" strokeWidth={1.8} />
+              <Play size={38} color={colors.onAccent} fill={colors.onAccent} strokeWidth={1.8} />
             )}
           </Animated.View>
         </View>
@@ -298,8 +302,8 @@ export function WellbeingScreen() {
         {isRunning && (
           <View style={styles.phaseList}>
             {selectedPattern.phases.map((item, index) => (
-              <View key={`${item.name}-${index}`} style={[styles.phasePill, { backgroundColor: index === phaseIndex ? selectedPattern.color : `${selectedPattern.color}22` }]}>
-                <Text style={[styles.phasePillText, { color: index === phaseIndex ? '#FFFFFF' : selectedPattern.color }]}>{item.name} {item.duration}s</Text>
+              <View key={`${item.name}-${index}`} style={[styles.phasePill, { backgroundColor: index === phaseIndex ? selectedPattern.fill : `${selectedPattern.fill}22` }]}>
+                <Text style={[styles.phasePillText, { color: index === phaseIndex ? colors.onAccent : selectedPattern.color }]}>{item.name} {item.duration}s</Text>
               </View>
             ))}
           </View>
@@ -316,15 +320,15 @@ export function WellbeingScreen() {
           <Pressable onPress={reset} style={({ pressed }) => [styles.iconControl, touchFeedback(pressed)]}>
             <RotateCcw size={18} color={selectedPattern.color} />
           </Pressable>
-          <Pressable onPress={() => sessionDone ? reset() : setIsRunning((value) => !value)} style={({ pressed }) => [styles.primaryControl, { backgroundColor: sessionDone ? colors.success : selectedPattern.color }, touchFeedback(pressed)]}>
-            {isRunning ? <Pause size={20} color="#FFFFFF" /> : <Play size={20} color="#FFFFFF" />}
+          <Pressable onPress={() => sessionDone ? reset() : setIsRunning((value) => !value)} style={({ pressed }) => [styles.primaryControl, { backgroundColor: sessionDone ? colors.success : selectedPattern.fill }, touchFeedback(pressed)]}>
+            {isRunning ? <Pause size={20} color={colors.onAccent} /> : <Play size={20} color={colors.onAccent} />}
             <Text style={styles.primaryControlText}>{sessionDone ? 'Nova sessão' : isRunning ? 'Pausar' : 'Iniciar'}</Text>
           </Pressable>
         </View>
       </View>
 
       <View style={styles.sectionTitleRow}>
-        <Sparkles size={16} color={colors.primary} />
+        <Sparkles size={16} color={colors.primaryStrong} />
         <Text style={styles.sectionTitle}>Práticas de Mindfulness</Text>
       </View>
       {mindfulnessTips.map((tip) => (
@@ -436,12 +440,12 @@ const styles = StyleSheet.create({
     width: 140,
   },
   circleLabel: {
-    color: 'rgba(255,255,255,0.9)',
+    color: colors.onAccent,
     fontFamily: fonts.heading,
     fontSize: 13,
   },
   circleCount: {
-    color: '#FFFFFF',
+    color: colors.onAccent,
     fontFamily: fonts.headingBold,
     fontSize: 38,
     lineHeight: 48,
@@ -491,7 +495,7 @@ const styles = StyleSheet.create({
   },
   iconControl: {
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.65)',
+    backgroundColor: colors.glass,
     borderColor: colors.glassBorder,
     borderWidth: 1,
     borderRadius: radii.lg,
@@ -513,7 +517,7 @@ const styles = StyleSheet.create({
     ...shadows.liquid,
   },
   primaryControlText: {
-    color: '#FFFFFF',
+    color: colors.onAccent,
     fontFamily: fonts.heading,
     fontSize: 16,
   },

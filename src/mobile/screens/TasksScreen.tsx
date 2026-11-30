@@ -9,9 +9,9 @@ type Tab = 'pendentes' | 'concluidas' | 'conquistas';
 
 const categories = ['saúde', 'bem-estar', 'trabalho', 'organização', 'estudo', 'outro'];
 const difficulties = [
-  { value: 'easy' as const, label: 'Fácil', points: 10 as const, color: '#7EC8A0', bg: '#EDFFF4' },
-  { value: 'medium' as const, label: 'Médio', points: 25 as const, color: '#78CFFD', bg: '#EBF7FF' },
-  { value: 'hard' as const, label: 'Difícil', points: 50 as const, color: '#D394FD', bg: '#F3EEFF' },
+  { value: 'easy' as const, label: 'Fácil', points: 10 as const, color: colors.success, bg: colors.greenSoft },
+  { value: 'medium' as const, label: 'Médio', points: 25 as const, color: colors.infoStrong, bg: colors.blueSoft },
+  { value: 'hard' as const, label: 'Difícil', points: 50 as const, color: colors.primaryStrong, bg: colors.lavender },
 ];
 const positiveMessages = [
   'Cada pequeno passo conta muito.',
@@ -111,7 +111,7 @@ export function TasksScreen() {
         {tab === 'pendentes' && (
           <View style={styles.stack}>
             <Pressable onPress={() => setShowAdd(true)} style={({ pressed }) => [styles.addButton, touchFeedback(pressed)]}>
-              <Plus size={20} color={colors.primary} />
+              <Plus size={20} color={colors.primaryStrong} />
               <Text style={styles.addText}>Adicionar nova tarefa</Text>
             </Pressable>
             {pending.length ? pending.map((task) => (
@@ -125,7 +125,7 @@ export function TasksScreen() {
         {tab === 'concluidas' && (
           <View style={styles.stack}>
             <View style={styles.completedSummary}>
-              <Sparkles size={16} color={colors.primary} />
+              <Sparkles size={16} color={colors.primaryStrong} />
               <Text style={styles.completedSummaryText}>
                 {completed.length} concluídas. +{completed.reduce((sum, task) => sum + task.points, 0)} pts ganhos.
               </Text>
@@ -150,10 +150,10 @@ export function TasksScreen() {
                   style={[
                     styles.achievementCard,
                     achievement.unlocked && { borderColor: `${achievement.color}44`, borderWidth: 1 },
-                    !achievement.unlocked && { opacity: 0.62, backgroundColor: '#F4F4F6' },
+                    !achievement.unlocked && { opacity: 0.62, backgroundColor: colors.surfaceMuted },
                   ]}
                 >
-                  <View style={[styles.achievementIcon, { backgroundColor: achievement.unlocked ? `${achievement.color}22` : '#E8E8E8' }]}>
+                  <View style={[styles.achievementIcon, { backgroundColor: achievement.unlocked ? `${achievement.color}22` : colors.surfaceMuted }]}>
                     {achievement.unlocked
                       ? <Text style={styles.achievementEmoji}>{achievement.icon}</Text>
                       : <Lock size={18} color={colors.softMuted} />}
@@ -218,7 +218,7 @@ function TaskCard({ task, onComplete, onDelete }: { task: Task; onComplete: (id:
       <Pressable onPress={() => onComplete(task.id)} disabled={task.completed} hitSlop={8} style={({ pressed }) => touchFeedback(pressed, task.completed)}>
         {task.completed
           ? <CheckCircle2 size={25} color={colors.success} />
-          : <Circle size={25} color={colors.primary} />}
+          : <Circle size={25} color={colors.primaryStrong} />}
       </Pressable>
       <View style={styles.taskBody}>
         <Text style={[styles.taskTitle, task.completed && styles.taskTitleDone]}>{task.title}</Text>
@@ -268,7 +268,7 @@ function AddTaskModal({
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>Nova Tarefa</Text>
             <Pressable onPress={onClose} style={({ pressed }) => [styles.closeButton, touchFeedback(pressed)]}>
-              <X size={17} color={colors.primary} />
+              <X size={17} color={colors.primaryStrong} />
             </Pressable>
           </View>
           <TextInput value={title} onChangeText={onTitle} placeholder="O que você precisa fazer?" placeholderTextColor={colors.softMuted} style={styles.modalInput} />
@@ -279,7 +279,7 @@ function AddTaskModal({
               <Pressable
                 key={item.value}
                 onPress={() => onDifficulty(item.value)}
-                style={({ pressed }) => [styles.diffButton, { backgroundColor: difficulty === item.value ? item.bg : '#F5F5F5', borderColor: difficulty === item.value ? item.color : 'transparent' }, touchFeedback(pressed)]}
+                style={({ pressed }) => [styles.diffButton, { backgroundColor: difficulty === item.value ? item.bg : colors.surfaceMuted, borderColor: difficulty === item.value ? item.color : 'transparent' }, touchFeedback(pressed)]}
               >
                 <Text style={[styles.diffLabel, { color: item.color }]}>{item.label}</Text>
                 <Text style={styles.diffPoints}>+{item.points} pts</Text>
@@ -306,7 +306,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   pointsHeader: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.brandSoft,
+    borderColor: colors.glassBorder,
+    borderWidth: 1,
     borderRadius: radii.xl,
     gap: 14,
     padding: 18,
@@ -316,12 +318,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   pointsLabel: {
-    color: 'rgba(255,255,255,0.82)',
+    color: colors.muted,
     fontFamily: fonts.body,
     fontSize: 12,
   },
   pointsValue: {
-    color: '#FFFFFF',
+    color: colors.brandInk,
     fontFamily: fonts.headingBold,
     fontSize: 32,
   },
@@ -330,29 +332,29 @@ const styles = StyleSheet.create({
   },
   levelBadge: {
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: colors.brand,
     borderRadius: radii.lg,
     minWidth: 62,
     padding: 10,
   },
   levelCaption: {
-    color: 'rgba(255,255,255,0.82)',
+    color: colors.onAccent,
     fontFamily: fonts.body,
     fontSize: 10,
   },
   levelValue: {
-    color: '#FFFFFF',
+    color: colors.onAccent,
     fontFamily: fonts.headingBold,
     fontSize: 22,
   },
   progressTrack: {
-    backgroundColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: colors.border,
     borderRadius: 99,
     height: 7,
     overflow: 'hidden',
   },
   progressFill: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.brand,
     height: '100%',
   },
   weekBanner: {
@@ -372,8 +374,8 @@ const styles = StyleSheet.create({
   },
   addButton: {
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.66)',
-    borderColor: 'rgba(211,148,253,0.62)',
+    backgroundColor: colors.glass,
+    borderColor: colors.primaryStrong,
     borderRadius: radii.lg,
     borderStyle: 'dashed',
     borderWidth: 2,
@@ -383,7 +385,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   addText: {
-    color: colors.primary,
+    color: colors.primaryStrong,
     fontFamily: fonts.heading,
     fontSize: 15,
   },
@@ -481,8 +483,8 @@ const styles = StyleSheet.create({
   },
   deleteButton: {
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.68)',
-    borderColor: 'rgba(255,255,255,0.72)',
+    backgroundColor: colors.glass,
+    borderColor: colors.glassBorder,
     borderWidth: 1,
     borderRadius: radii.md,
     height: 32,
@@ -490,7 +492,7 @@ const styles = StyleSheet.create({
     width: 32,
   },
   modalOverlay: {
-    backgroundColor: 'rgba(26,26,46,0.35)',
+    backgroundColor: colors.overlay,
     flex: 1,
     justifyContent: 'flex-end',
   },
@@ -507,7 +509,7 @@ const styles = StyleSheet.create({
   },
   dragHandle: {
     alignSelf: 'center',
-    backgroundColor: '#E0E0E0',
+    backgroundColor: colors.surfaceMuted,
     borderRadius: 999,
     height: 5,
     width: 44,
@@ -525,7 +527,7 @@ const styles = StyleSheet.create({
   },
   closeButton: {
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.66)',
+    backgroundColor: colors.glass,
     borderColor: colors.glassBorder,
     borderWidth: 1,
     borderRadius: 16,
@@ -576,7 +578,7 @@ const styles = StyleSheet.create({
   },
   modalPrimary: {
     alignItems: 'center',
-    backgroundColor: 'rgba(211,148,253,0.86)',
+    backgroundColor: colors.primary,
     borderColor: colors.glassBorder,
     borderWidth: 1,
     borderRadius: radii.lg,
@@ -585,7 +587,7 @@ const styles = StyleSheet.create({
     ...shadows.liquid,
   },
   modalPrimaryText: {
-    color: '#FFFFFF',
+    color: colors.onAccent,
     fontFamily: fonts.heading,
     fontSize: 16,
   },
@@ -600,7 +602,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   positiveBox: {
-    backgroundColor: '#F9F5FF',
+    backgroundColor: colors.lavender,
     borderRadius: radii.lg,
     padding: 14,
   },

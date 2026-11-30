@@ -65,9 +65,18 @@ Os dois SVGs devem ser consumidos como fontes oficiais, sem redesenho ou recolor
 
 **Critério de saída:** nenhuma falha de contraste ou legibilidade e comparação visual aprovada contra o Figma.
 
-## Decisão visual pendente antes da implementação
+## Decisão visual aplicada
 
-A ata de 17/03/2026 registra a paleta `#D394FD`, `#FD80DC`, `#78CFFD`, branco e preto. Os novos SVGs usam `#81A0FB` e `#F2F5FE`. O plano não presume que uma paleta substitui a outra: a decisão deve ser fechada na Fase 1 e refletida no Figma antes de alterar o front-end. Até essa decisão, os preenchimentos dos SVGs permanecem intactos e não se tornam automaticamente tokens globais.
+Os preenchimentos oficiais dos SVGs foram preservados: `#81A0FB` identifica a marca e `#F2F5FE` compõe o símbolo isolado. A paleta registrada na ata de 17/03/2026 continua como paleta funcional: `#D394FD` para ações primárias, `#FD80DC` e `#78CFFD` para acentos, com branco e preto nos neutros. Variantes mais escuras existem somente para texto, ícones, bordas e estados que exigem contraste; elas não recolorem os logotipos.
+
+## Estado de implementação
+
+- **Prioridade 2 — ativos oficiais:** `src/mobile/components/SerenaLogo.tsx` renderiza a assinatura e o símbolo sem distorção; login, carregamento, header, perfil, splash e ícones apontam para a variante apropriada.
+- **Prioridade 3 — fundamentos:** `src/mobile/theme.ts` centraliza a paleta, os gradientes, IBM Plex Sans Condensed para títulos, Sora para corpo e os pares de cor acessíveis.
+- **Prioridades 4 e 5 — componentes e telas:** os componentes compartilhados, as seis áreas da navegação, autenticação e estados interativos usam exclusivamente os tokens centralizados.
+- **Prioridade 6 — validação:** o TypeScript compila sem erros, a exportação web conclui e login, dashboard e perfil foram inspecionados na interface real em larguras desktop e mobile, sem erros de página ou console.
+
+Nos pares de texto e interface auditados, o menor contraste é `4,51:1` (`softMuted` sobre o fundo da aplicação). Texto escuro sobre os acentos oficiais varia de `6,79:1` a `9,86:1`; texto claro sobre estados escuros varia de `4,84:1` a `5,35:1`.
 
 ## Fora das prioridades deste plano
 

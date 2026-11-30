@@ -8,11 +8,11 @@ import { colors, fonts, radii, shadows } from '../theme';
 type Tab = 'hoje' | 'historico' | 'relatorio';
 
 const moods = [
-  { value: 1 as const, emoji: '😔', label: 'Muito ruim', color: '#E8848F', bg: '#FFF0F2' },
-  { value: 2 as const, emoji: '😟', label: 'Ruim', color: '#E89FD0', bg: '#FFF0FA' },
-  { value: 3 as const, emoji: '😐', label: 'Neutro', color: '#E8C06A', bg: '#FFFBEB' },
-  { value: 4 as const, emoji: '😊', label: 'Bom', color: '#78CFFD', bg: '#EBF7FF' },
-  { value: 5 as const, emoji: '😄', label: 'Ótimo', color: '#7EC8A0', bg: '#EDFFF4' },
+  { value: 1 as const, emoji: '😔', label: 'Muito ruim', color: colors.danger, bg: colors.redSoft },
+  { value: 2 as const, emoji: '😟', label: 'Ruim', color: colors.secondaryStrong, bg: colors.pinkSoft },
+  { value: 3 as const, emoji: '😐', label: 'Neutro', color: colors.warning, bg: colors.yellowSoft },
+  { value: 4 as const, emoji: '😊', label: 'Bom', color: colors.infoStrong, bg: colors.blueSoft },
+  { value: 5 as const, emoji: '😄', label: 'Ótimo', color: colors.success, bg: colors.greenSoft },
 ];
 
 const monthPt = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -90,7 +90,7 @@ export function MoodScreen() {
                   onPress={() => setSelectedMood(mood.value)}
                   style={({ pressed }) => [
                     styles.moodButton,
-                    { backgroundColor: selectedMood === mood.value ? mood.bg : 'rgba(255,255,255,0.66)' },
+                    { backgroundColor: selectedMood === mood.value ? mood.bg : colors.glass },
                     selectedMood === mood.value && { borderColor: mood.color },
                     touchFeedback(pressed),
                   ]}
@@ -145,19 +145,19 @@ export function MoodScreen() {
       {tab === 'relatorio' && (
         <View style={styles.stack}>
           <View style={styles.summaryRow}>
-            <ReportTile value={moodEntries.length} label="Registros" color={colors.primary} bg={colors.lavender} />
+            <ReportTile value={moodEntries.length} label="Registros" color={colors.primaryStrong} bg={colors.lavender} />
             <ReportTile value={avgMood} label="Média" color={colors.success} bg={colors.greenSoft} />
           </View>
           <Card>
             <View style={styles.cardTitleRow}>
-              <TrendingUp size={17} color={colors.primary} />
+              <TrendingUp size={17} color={colors.primaryStrong} />
               <Text style={styles.cardTitle}>Oscilação últimos 30 dias</Text>
             </View>
             <MiniBars values={chartData} />
           </Card>
           <Card>
             <View style={styles.cardTitleRow}>
-              <Calendar size={17} color={colors.primary} />
+              <Calendar size={17} color={colors.primaryStrong} />
               <Text style={styles.cardTitle}>Distribuição de humor</Text>
             </View>
             <View style={styles.distributionList}>
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
   },
   saveButton: {
     alignItems: 'center',
-    backgroundColor: 'rgba(211,148,253,0.86)',
+    backgroundColor: colors.primary,
     borderColor: colors.glassBorder,
     borderWidth: 1,
     borderRadius: radii.lg,
@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
   },
   saveButtonText: {
-    color: '#FFFFFF',
+    color: colors.onAccent,
     fontFamily: fonts.heading,
     fontSize: 17,
   },
@@ -343,7 +343,7 @@ const styles = StyleSheet.create({
   },
   resetButton: {
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.66)',
+    backgroundColor: colors.glass,
     borderColor: `${colors.danger}55`,
     borderRadius: radii.lg,
     borderWidth: 1,
@@ -453,7 +453,7 @@ const styles = StyleSheet.create({
     width: 30,
   },
   distributionTrack: {
-    backgroundColor: '#F1EFF8',
+    backgroundColor: colors.surfaceMuted,
     borderRadius: radii.pill,
     flex: 1,
     height: 12,
