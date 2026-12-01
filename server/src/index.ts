@@ -88,8 +88,16 @@ const verify2faSchema = z.object({
   deviceKey: z.string().min(6).optional(),
   deviceLabel: z.string().max(120).optional(),
 });
+const dateOnlySchema = z.string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    return Number(value.slice(0, 4)) >= 1000
+      && !Number.isNaN(parsed.getTime())
+      && parsed.toISOString().slice(0, 10) === value;
+  }, 'invalid_date');
 const moodSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: dateOnlySchema,
   mood: z.number().int().min(1).max(5),
   note: z.string().max(5000).optional().default(''),
 });
@@ -665,7 +673,7 @@ app.post('/tasks', requireAuth, async (req: AuthRequest, res, next) => {
 app.patch('/tasks/:id', requireAuth, async (req: AuthRequest, res, next) => {
   try {
     const id = routeParam(req.params.id);
-    const body = taskSchema.partial().extend({ completed: z.boolean().optional() }).parse(req.body);
+    const body = taskSchema.partial().strict().parse(req.body);
     const task = await prisma.task.update({ where: { id, userId: req.userId! }, data: body });
     res.json({ task });
   } catch (error) {

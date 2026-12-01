@@ -4,7 +4,7 @@
 
 Este documento define como preparar o ambiente, executar a suíte automatizada, validar os fluxos manualmente e apresentar bugs com causa, correção e evidência de regressão.
 
-A referência funcional continua sendo `PLANO_IDENTIDADE_SERENA.md`. Este documento trata somente de qualidade, reprodução e validação.
+A referência funcional continua sendo `PLANO_IDENTIDADE_SERENA.md`. A estratégia baseada em risco, técnicas e rastreabilidade está em `PLANO_TESTES_ISTQB.md`. Este documento trata da preparação, reprodução e validação operacional.
 
 ## 2. Ambiente de referência
 
@@ -131,22 +131,28 @@ Critério de aprovação:
 - TypeScript termina sem diagnóstico;
 - o backend compila sem erro;
 - todos os testes TAP terminam com `fail 0`;
-- nenhuma conta de teste com prefixo `serena-test-` permanece no banco.
+- nenhuma conta de teste com prefixo `serena-test-` ou `serena-istqb-` permanece no banco.
 
 ### 4.2. Cobertura atual da API
 
-Arquivo: `server/src/index.test.ts`.
+Arquivos: `server/src/index.test.ts` e `server/src/istqb.test.ts`.
 
 | Caso automatizado | Risco coberto | Asserções principais |
 |---|---|---|
 | Sessão e redefinição | JWT antigo continuar válido | redefinir a senha invalida o token anterior; novo login funciona; exclusão remove a conta |
-| Isolamento e privacidade | usuário acessar dados de outro usuário | `PATCH` e `DELETE` de outro proprietário retornam `404`; nota fica cifrada no banco |
+| Isolamento e privacidade | usuário acessar dados de outro usuário | operações de outro proprietário retornam `404`; nota fica cifrada no banco |
 | Consentimento de relatório | comentário privado vazar | relatório mensal e CSV omitem notas sem consentimento e incluem após autorização |
 | CSV seguro | fórmula ser executada pela planilha | valores iniciados por `=`, `+`, `-`, `@`, tabulação ou retorno recebem prefixo seguro |
 | Concorrência | pontos duplicados ou saldo negativo | 20 conclusões simultâneas creditam uma vez; duas compras simultâneas não deixam saldo negativo |
 | Seed idempotente | tarefas demo duplicarem | duas execuções consecutivas deixam exatamente as três tarefas padrão |
+| Cadastro e verificação | entradas inválidas ou código reutilizado criarem sessão | EP/BVA dos campos e transições pendente, verificada e código consumido |
+| Humor | limite inválido, data inexistente ou duplicidade diária | humor `1..5`, nota até 5000, data civil real e atualização do registro do dia |
+| Tarefas | contrato inválido ou reabertura gerar pontos extras | limites dos campos; somente `/complete` muda o estado; repetição não repontua |
+| Planta | saldo ou maturidade serem ignorados | regras da tabela de decisão e teto de crescimento |
+| Autorização de tarefas | edição, conclusão ou exclusão alheia | três operações retornam `404` e preservam estado e saldo |
+| Relatórios e respiração | mês ou métricas incorretos; sessão inválida contabilizada | limite entre meses, dashboard, CSV e duração/padrão válidos |
 
-Os testes de integração exigem MySQL disponível e migrações aplicadas. Eles criam usuários exclusivos e removem esses usuários ao final.
+Os testes de integração exigem MySQL disponível e migrações aplicadas. Eles criam usuários exclusivos e removem esses usuários ao final. `PLANO_TESTES_ISTQB.md` contém riscos, técnicas, estados, tabela de decisão e matriz de rastreabilidade.
 
 ### 4.3. Exportação web de produção
 
@@ -293,6 +299,8 @@ Use apenas uma conta descartável.
 | BUG-PLANT-001 | Crítica | compras simultâneas podiam produzir saldo negativo ou perder crescimento | validação e atualização usavam estado lido anteriormente | `UPDATE` condicional e atômico verifica saldo e atualiza inventário/crescimento | teste de concorrência |
 | BUG-AUTH-001 | Alta | redefinir senha não encerrava sessões existentes | JWT não tinha versão de sessão | `sessionVersion` entra no JWT, é conferida em cada acesso e incrementa no reset | teste de sessão |
 | BUG-CSV-001 | Alta | texto iniciado por fórmula podia ser interpretado pela planilha | exportação enviava texto do usuário diretamente | células perigosas recebem apóstrofo antes da serialização | teste de privacidade/CSV |
+| BUG-DATE-001 | Alta | data civil inexistente, como `2026-02-30`, era aceita no humor | regex validava formato, mas não existência do dia | schema compara a data UTC normalizada com a entrada e rejeita anos fora da faixa do MySQL | TC-MOOD-EPBVA-001 |
+| BUG-TASK-STATE-001 | Crítica | cliente podia concluir ou reabrir tarefa por `PATCH` e tentar pontuar novamente | schema de edição aceitava o campo controlado `completed` | edição usa schema estrito sem esse campo; somente `/complete` controla a transição | TC-TASK-EPBVA-ST-001 |
 
 ## 7. Modelo para novos bugs
 
