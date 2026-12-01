@@ -1,15 +1,24 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Redirect, Tabs } from 'expo-router';
+import { Redirect, router, Tabs } from 'expo-router';
 import { AlertTriangle, CheckSquare, Heart, Home, Smile, User } from 'lucide-react-native';
 import { AppHeader, LoadingScreen } from '../../src/mobile/components/ui';
-import { TutorialOverlay } from '../../src/mobile/components/TutorialOverlay';
+import { TutorialOverlay, TutorialRoute } from '../../src/mobile/components/TutorialOverlay';
 import { useApp } from '../../src/mobile/context/AppContext';
 import { colors, fonts, shadows } from '../../src/mobile/theme';
 
 export default function TabsLayout() {
   const { isHydrated, isLoggedIn, user, updatePreferences } = useApp();
   const initials = user.name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase();
+  const navigateTutorial = useCallback((route: TutorialRoute) => {
+    router.replace(route);
+  }, []);
+  const completeTutorial = useCallback(async () => {
+    const result = await updatePreferences({ tutorialCompleted: true });
+    if (!result.ok) return false;
+    router.replace('/');
+    return true;
+  }, [updatePreferences]);
 
   if (!isHydrated) return <LoadingScreen />;
   if (!isLoggedIn) return <Redirect href="/login" />;
@@ -82,7 +91,8 @@ export default function TabsLayout() {
       </Tabs>
       <TutorialOverlay
         visible={!user.tutorialCompleted}
-        onComplete={() => updatePreferences({ tutorialCompleted: true }).then(() => undefined)}
+        onNavigate={navigateTutorial}
+        onComplete={completeTutorial}
       />
     </>
   );
