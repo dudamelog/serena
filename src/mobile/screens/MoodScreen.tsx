@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Calendar, Trash2, TrendingUp } from 'lucide-react-native';
 import { Card, Chip, EmptyState, MiniBars, ScreenScroll, SectionTitle, SegmentedControl, commonText, touchFeedback } from '../components/ui';
+import { GuideTarget, useTutorialGuide } from '../components/TutorialOverlay';
 import { MoodEntry, useApp } from '../context/AppContext';
 import { colors, fonts, radii, shadows } from '../theme';
 
@@ -53,6 +54,9 @@ function formatDay(dateStr: string) {
 
 export function MoodScreen() {
   const { moodEntries, addMoodEntry, deleteMoodEntry } = useApp();
+  const { activeTarget } = useTutorialGuide();
+  const guideMoodActive = activeTarget?.startsWith('mood-') ?? false;
+  const wasGuideActive = useRef(false);
   const [tab, setTab] = useState<Tab>('hoje');
   const [selectedMood, setSelectedMood] = useState<1 | 2 | 3 | 4 | 5 | null>(null);
   const [note, setNote] = useState('');
@@ -60,6 +64,20 @@ export function MoodScreen() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const today = new Date().toISOString().split('T')[0];
   const todayEntry = moodEntries.find((entry) => entry.date === today);
+
+  useEffect(() => {
+    if (guideMoodActive && !wasGuideActive.current) {
+      setTab('hoje');
+      setSelectedMood(4);
+      setNote('Consegui fazer uma pausa depois do almoço.');
+      setStatus('');
+    } else if (!guideMoodActive && wasGuideActive.current) {
+      setSelectedMood(null);
+      setNote('');
+      setStatus('');
+    }
+    wasGuideActive.current = guideMoodActive;
+  }, [guideMoodActive]);
 
   const sorted = useMemo(() => [...moodEntries].sort((a, b) => b.date.localeCompare(a.date)), [moodEntries]);
   const chartData = useMemo(() => Array.from({ length: 30 }, (_, index) => {
@@ -77,6 +95,10 @@ export function MoodScreen() {
     : '0.0';
 
   const saveMood = async () => {
+    if (guideMoodActive) {
+      setStatus('Demonstração do guia: nenhum dado foi salvo.');
+      return;
+    }
     if (!selectedMood) return;
     setStatus('');
     const result = await addMoodEntry({ date: today, mood: selectedMood, note: note.trim() });
@@ -100,7 +122,7 @@ export function MoodScreen() {
       />
 
       {tab === 'hoje' && (
-        todayEntry ? (
+        todayEntry && !guideMoodActive ? (
           <TodayMood entry={todayEntry} onReset={() => deleteMoodEntry(todayEntry.id)} />
         ) : (
           <View style={styles.stack}>
@@ -109,22 +131,34 @@ export function MoodScreen() {
               <Text style={commonText.subtitle}>Selecione o emoji que melhor representa seu estado emocional.</Text>
             </View>
             <View style={styles.moodSelector}>
-              {moods.map((mood) => (
-                <Pressable
-                  key={mood.value}
-                  accessibilityLabel={mood.label}
-                  onPress={() => setSelectedMood(mood.value)}
-                  style={({ pressed }) => [
-                    styles.moodButton,
-                    { backgroundColor: selectedMood === mood.value ? mood.bg : colors.glass },
-                    selectedMood === mood.value && { borderColor: mood.color },
-                    touchFeedback(pressed),
-                  ]}
-                >
-                  <Text style={styles.moodEmoji}>{mood.emoji}</Text>
-                  <Text style={[styles.moodScore, { color: mood.color }]}>{mood.value}</Text>
-                </Pressable>
-              ))}
+              {moods.map((mood) => {
+                const button = (
+                  <Pressable
+                    accessibilityLabel={mood.label}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: selectedMood === mood.value }}
+                    onPress={() => setSelectedMood(mood.value)}
+                    style={({ pressed }) => [
+                      styles.moodButton,
+                      { backgroundColor: selectedMood === mood.value ? mood.bg : colors.glass },
+                      selectedMood === mood.value && { borderColor: mood.color },
+                      touchFeedback(pressed),
+                    ]}
+                  >
+                    <Text style={styles.moodEmoji}>{mood.emoji}</Text>
+                    <Text style={[styles.moodScore, { color: mood.color }]}>{mood.value}</Text>
+                  </Pressable>
+                );
+                return mood.value === 4 ? (
+                  <GuideTarget id="mood-good" key={mood.value} style={styles.moodTarget}>
+                    {button}
+                  </GuideTarget>
+                ) : (
+                  <View key={mood.value} style={styles.moodTarget}>
+                    {button}
+                  </View>
+                );
+              })}
             </View>
             {selectedMood && (
               <Text style={styles.selectedMood}>
@@ -137,22 +171,32 @@ export function MoodScreen() {
                 <Text style={styles.guidanceQuestion}>{moodGuidance[selectedMood].question}</Text>
               </View>
             ) : null}
-            <View>
-              <Text style={styles.label}>Nota opcional</Text>
-              <TextInput
-                multiline
-                numberOfLines={4}
-                value={note}
-                onChangeText={setNote}
-                placeholder="Como foi seu dia? O que aconteceu?"
-                placeholderTextColor={colors.softMuted}
-                style={styles.noteInput}
-              />
-            </View>
+            <GuideTarget id="mood-note" style={styles.guideBlock}>
+              <View>
+                <Text style={styles.label}>Nota opcional</Text>
+                <TextInput
+                  multiline
+                  numberOfLines={4}
+                  value={note}
+                  onChangeText={setNote}
+                  placeholder="Como foi seu dia? O que aconteceu?"
+                  placeholderTextColor={colors.softMuted}
+                  style={styles.noteInput}
+                />
+              </View>
+            </GuideTarget>
             {status ? <Text style={commonText.error}>{status}</Text> : null}
-            <Pressable disabled={!selectedMood} onPress={saveMood} style={({ pressed }) => [styles.saveButton, touchFeedback(pressed, !selectedMood), !selectedMood && { opacity: 0.45 }]}>
-              <Text style={styles.saveButtonText}>Salvar Registro</Text>
-            </Pressable>
+            <GuideTarget id="mood-save" style={styles.guideBlock}>
+              <Pressable
+                accessibilityLabel="Salvar registro de humor"
+                accessibilityRole="button"
+                disabled={!selectedMood}
+                onPress={saveMood}
+                style={({ pressed }) => [styles.saveButton, touchFeedback(pressed, !selectedMood), !selectedMood && { opacity: 0.45 }]}
+              >
+                <Text style={styles.saveButtonText}>Salvar Registro</Text>
+              </Pressable>
+            </GuideTarget>
           </View>
         )
       )}
@@ -290,6 +334,12 @@ const styles = StyleSheet.create({
   stack: {
     gap: 16,
   },
+  guideBlock: {
+    width: '100%',
+  },
+  moodTarget: {
+    flex: 1,
+  },
   moodSelector: {
     flexDirection: 'row',
     gap: 8,
@@ -323,6 +373,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingVertical: 12,
     ...shadows.glass,
+    width: '100%',
   },
   moodEmoji: {
     fontSize: 28,

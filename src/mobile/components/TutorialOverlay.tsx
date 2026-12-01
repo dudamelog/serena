@@ -1,117 +1,279 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react-native';
 import { colors, fonts, radii, shadows } from '../theme';
 import { touchFeedback } from './ui';
 
 export type TutorialRoute = '/' | '/humor' | '/tarefas' | '/bem-estar' | '/crise' | '/perfil';
 
-interface GuideStep {
-  area: string;
-  route: TutorialRoute;
-  emoji: string;
-  title: string;
-  body: string;
-  highlights: string[];
-  nextLabel: string;
+interface TargetRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
-const areas: { label: string; emoji: string; route: TutorialRoute }[] = [
-  { label: 'Início', emoji: '⌂', route: '/' },
-  { label: 'Humor', emoji: '😊', route: '/humor' },
-  { label: 'SOS', emoji: '!', route: '/crise' },
-  { label: 'Tarefas', emoji: '✓', route: '/tarefas' },
-  { label: 'Zen', emoji: '♡', route: '/bem-estar' },
-  { label: 'Perfil', emoji: '◯', route: '/perfil' },
-];
+interface TutorialTargetContextValue {
+  activeTarget: string | null;
+  targets: Record<string, TargetRect>;
+  setActiveTarget: (id: string | null) => void;
+  updateTarget: (id: string, rect: TargetRect) => void;
+  removeTarget: (id: string) => void;
+}
 
-const steps: GuideStep[] = [
+const TutorialTargetContext = createContext<TutorialTargetContextValue>({
+  activeTarget: null,
+  targets: {},
+  setActiveTarget: () => undefined,
+  updateTarget: () => undefined,
+  removeTarget: () => undefined,
+});
+
+export function TutorialTargetProvider({ children }: { children: React.ReactNode }) {
+  const [activeTarget, setActiveTarget] = useState<string | null>(null);
+  const [targets, setTargets] = useState<Record<string, TargetRect>>({});
+
+  const updateTarget = useCallback((id: string, rect: TargetRect) => {
+    setTargets((current) => {
+      const previous = current[id];
+      if (
+        previous
+        && Math.abs(previous.x - rect.x) < 1
+        && Math.abs(previous.y - rect.y) < 1
+        && Math.abs(previous.width - rect.width) < 1
+        && Math.abs(previous.height - rect.height) < 1
+      ) {
+        return current;
+      }
+      return { ...current, [id]: rect };
+    });
+  }, []);
+
+  const removeTarget = useCallback((id: string) => {
+    setTargets((current) => {
+      if (!current[id]) return current;
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+  }, []);
+
+  const value = useMemo(() => ({
+    activeTarget,
+    targets,
+    setActiveTarget,
+    updateTarget,
+    removeTarget,
+  }), [activeTarget, removeTarget, targets, updateTarget]);
+
+  return (
+    <TutorialTargetContext.Provider value={value}>
+      {children}
+    </TutorialTargetContext.Provider>
+  );
+}
+
+export function GuideTarget({
+  id,
+  children,
+  style,
+}: {
+  id: string;
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const ref = useRef<View>(null);
+  const { updateTarget, removeTarget } = useContext(TutorialTargetContext);
+  const { width, height } = useWindowDimensions();
+
+  const measure = useCallback(() => {
+    ref.current?.measureInWindow((x, y, measuredWidth, measuredHeight) => {
+      if (measuredWidth > 0 && measuredHeight > 0) {
+        updateTarget(id, { x, y, width: measuredWidth, height: measuredHeight });
+      }
+    });
+  }, [id, updateTarget]);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      removeTarget(id);
+    };
+  }, [height, id, measure, removeTarget, width]);
+
+  return (
+    <View ref={ref} collapsable={false} onLayout={measure} style={style}>
+      {children}
+    </View>
+  );
+}
+
+export function useTutorialGuide() {
+  return useContext(TutorialTargetContext);
+}
+
+interface TutorialStep {
+  kind: 'welcome' | 'coach' | 'finish';
+  route: TutorialRoute;
+  area: string;
+  title: string;
+  body: string;
+  nextLabel: string;
+  targetId?: string;
+  shape?: 'circle' | 'rounded';
+  hint?: string;
+}
+
+const steps: TutorialStep[] = [
   {
-    area: 'Início',
+    kind: 'welcome',
     route: '/',
-    emoji: '🌱',
-    title: 'Este é o mapa da Serena',
-    body: 'A barra inferior mantém as áreas principais sempre ao alcance. Durante o guia, a Serena abrirá cada área para você reconhecer o caminho.',
-    highlights: [
-      'Início reúne seu resumo diário, pontos e atalhos.',
-      'A área atual fica destacada na barra inferior.',
-      'SOS permanece no centro para acesso imediato.',
-    ],
-    nextLabel: 'Ver exemplo de humor',
+    area: 'Boas-vindas',
+    title: 'Olá, eu sou a Serena',
+    body: 'Sou sua planta companheira. Vou mostrar onde ficam as funções principais e como usar cada área, um passo de cada vez.',
+    nextLabel: 'Próximo',
   },
   {
+    kind: 'coach',
+    route: '/',
     area: 'Humor',
+    title: 'Toque em Humor',
+    body: 'O ícone de rosto na barra inferior abre o registro diário. O restante da tela fica escurecido para indicar exatamente onde agir.',
+    hint: 'Este círculo marca o ponto de acesso.',
+    nextLabel: 'Abrir Humor',
+    targetId: 'tab-humor',
+    shape: 'circle',
+  },
+  {
+    kind: 'coach',
     route: '/humor',
-    emoji: '😊',
-    title: 'Registre como você está',
-    body: 'Um registro leva poucos segundos: escolha um estado, acrescente contexto se quiser e salve. Teste o exemplo abaixo — nada será gravado.',
-    highlights: [
-      'O histórico ajuda a reconhecer padrões, sem julgar dias difíceis.',
-      'Você decide no Perfil se notas pessoais entram nos relatórios.',
-    ],
-    nextLabel: 'Conhecer tarefas',
+    area: 'Humor · passo 1 de 3',
+    title: 'Escolha como você está',
+    body: 'Toque no emoji que mais se aproxima do momento. No exemplo, “Bom” está selecionado apenas para demonstrar.',
+    hint: 'A escolha gera uma mensagem de acolhimento, sem julgamento.',
+    nextLabel: 'Próximo passo',
+    targetId: 'mood-good',
+    shape: 'circle',
   },
   {
+    kind: 'coach',
+    route: '/humor',
+    area: 'Humor · passo 2 de 3',
+    title: 'Adicione contexto, se quiser',
+    body: 'A nota é opcional. Ela ajuda a lembrar o que aconteceu, mas você controla se esse texto entra nos relatórios.',
+    hint: 'O texto exibido é um exemplo e não será salvo.',
+    nextLabel: 'Próximo passo',
+    targetId: 'mood-note',
+    shape: 'rounded',
+  },
+  {
+    kind: 'coach',
+    route: '/humor',
+    area: 'Humor · passo 3 de 3',
+    title: 'Confirme o registro',
+    body: 'Depois de revisar o emoji e a nota, este botão cria o registro do dia. Durante o guia, nenhum dado é enviado.',
+    hint: 'Na utilização normal, toque uma vez e aguarde a confirmação.',
+    nextLabel: 'Conhecer Tarefas',
+    targetId: 'mood-save',
+    shape: 'rounded',
+  },
+  {
+    kind: 'coach',
+    route: '/humor',
     area: 'Tarefas',
+    title: 'Organize o próximo passo',
+    body: 'Em Tarefas, você define dificuldade, conclui atividades e recebe pontos para cuidar da planta Serena.',
+    hint: 'Fácil, médio e difícil rendem 10, 25 e 50 pontos.',
+    nextLabel: 'Abrir Tarefas',
+    targetId: 'tab-tasks',
+    shape: 'circle',
+  },
+  {
+    kind: 'coach',
     route: '/tarefas',
-    emoji: '✅',
-    title: 'Transforme planos em passos possíveis',
-    body: 'Crie uma tarefa, escolha a dificuldade e conclua no seu ritmo. A pontuação representa progresso, não cobrança.',
-    highlights: [
-      'Fácil, médio e difícil rendem 10, 25 e 50 pontos.',
-      'Pontos podem virar água, adubo, flores e adesivos para a planta.',
-      'Conquistas mostram marcos sem interromper seu fluxo.',
-    ],
-    nextLabel: 'Explorar o Zen',
-  },
-  {
     area: 'Zen',
+    title: 'Faça uma pausa guiada',
+    body: 'Zen reúne respiração com cronômetro, mindfulness e músicas que só começam quando você autoriza.',
+    hint: 'Você pode pausar ou sair a qualquer momento.',
+    nextLabel: 'Abrir Zen',
+    targetId: 'tab-zen',
+    shape: 'circle',
+  },
+  {
+    kind: 'coach',
     route: '/bem-estar',
-    emoji: '🧘',
-    title: 'Pause com orientação',
-    body: 'Escolha uma técnica de respiração e siga o tempo visual. Você pode pausar, reiniciar ou usar uma prática curta de mindfulness.',
-    highlights: [
-      'Cada técnica explica o benefício antes de começar.',
-      'Músicas só iniciam quando você toca em reproduzir.',
-      'Você mantém o controle da duração e pode sair a qualquer momento.',
-    ],
-    nextLabel: 'Localizar o SOS',
-  },
-  {
     area: 'SOS',
-    route: '/crise',
-    emoji: '🫶',
-    title: 'Apoio imediato, sem menus escondidos',
-    body: 'A área SOS abre protocolos passo a passo e contatos de emergência. As instruções principais ficam disponíveis sem depender da API.',
-    highlights: [
-      'CVV 188, SAMU 192 e Bombeiros 193 ficam visíveis no topo.',
-      'Os protocolos dividem a ação em uma etapa por vez.',
-      'Em risco imediato, priorize o serviço de emergência adequado.',
-    ],
-    nextLabel: 'Revisar seus controles',
+    title: 'Encontre apoio imediato',
+    body: 'SOS mantém protocolos passo a passo e os contatos CVV 188, SAMU 192 e Bombeiros 193 em posição central.',
+    hint: 'As instruções principais não dependem da API.',
+    nextLabel: 'Abrir SOS',
+    targetId: 'tab-sos',
+    shape: 'circle',
   },
   {
+    kind: 'coach',
+    route: '/crise',
     area: 'Perfil',
+    title: 'Controle seus dados e a interface',
+    body: 'No Perfil ficam exportações, privacidade das notas, alto contraste, texto ampliado, visão de cores e este guia.',
+    hint: 'Você pode rever o tutorial sempre que precisar.',
+    nextLabel: 'Abrir Perfil',
+    targetId: 'tab-profile',
+    shape: 'circle',
+  },
+  {
+    kind: 'finish',
     route: '/perfil',
-    emoji: '⚙️',
-    title: 'Ajuste a Serena para você',
-    body: 'No Perfil ficam privacidade, exportações, acessibilidade e este guia. As preferências podem ser alteradas quando precisar.',
-    highlights: [
-      'Exporte seus dados em CSV ou PDF.',
-      'Ative alto contraste, texto ampliado ou modos de visão de cores.',
-      'Reabra o guia sem perder seus registros.',
-    ],
+    area: 'Conclusão',
+    title: 'Tudo pronto para começar',
+    body: 'A barra inferior continua sendo seu mapa. Explore no seu ritmo e use SOS sempre que precisar de orientação imediata.',
     nextLabel: 'Concluir guia',
   },
 ];
 
-const moodOptions = [
-  { score: 1, emoji: '😔', label: 'Muito difícil', note: 'Hoje tudo pareceu pesado; vou procurar apoio.' },
-  { score: 2, emoji: '😟', label: 'Difícil', note: 'Tive um dia tenso e preciso desacelerar.' },
-  { score: 3, emoji: '😐', label: 'Neutro', note: 'O dia teve altos e baixos, sem algo dominante.' },
-  { score: 4, emoji: '😊', label: 'Bom', note: 'Consegui fazer uma pausa depois do almoço.' },
-  { score: 5, emoji: '😄', label: 'Muito bom', note: 'Uma conversa me deixou mais leve hoje.' },
-];
+function clamp(value: number, minimum: number, maximum: number) {
+  return Math.min(Math.max(value, minimum), maximum);
+}
+
+function focusRect(target: TargetRect, shape: TutorialStep['shape'], screenWidth: number, screenHeight: number) {
+  const padding = shape === 'circle' ? 14 : 9;
+  if (shape === 'circle') {
+    const size = Math.max(target.width, target.height) + padding * 2;
+    return {
+      x: clamp(target.x + target.width / 2 - size / 2, 0, screenWidth - size),
+      y: clamp(target.y + target.height / 2 - size / 2, 0, screenHeight - size),
+      width: size,
+      height: size,
+    };
+  }
+  const x = clamp(target.x - padding, 0, screenWidth);
+  const y = clamp(target.y - padding, 0, screenHeight);
+  return {
+    x,
+    y,
+    width: Math.min(target.width + padding * 2, screenWidth - x),
+    height: Math.min(target.height + padding * 2, screenHeight - y),
+  };
+}
 
 export function TutorialOverlay({
   visible,
@@ -123,23 +285,28 @@ export function TutorialOverlay({
   onNavigate: (route: TutorialRoute) => void;
 }) {
   const [step, setStep] = useState(0);
-  const [demoMood, setDemoMood] = useState(4);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const wasVisible = useRef(false);
+  const { width, height } = useWindowDimensions();
+  const { targets, setActiveTarget } = useContext(TutorialTargetContext);
   const current = steps[step];
-  const selectedMood = moodOptions.find((item) => item.score === demoMood)!;
-  const isLast = step === steps.length - 1;
+  const target = current.targetId ? targets[current.targetId] : undefined;
+  const focus = target ? focusRect(target, current.shape, width, height) : undefined;
 
   useEffect(() => {
     if (visible && !wasVisible.current) {
       setStep(0);
-      setDemoMood(4);
       setError('');
       onNavigate(steps[0].route);
     }
     wasVisible.current = visible;
   }, [onNavigate, visible]);
+
+  useEffect(() => {
+    setActiveTarget(visible ? current.targetId || null : null);
+    return () => setActiveTarget(null);
+  }, [current.targetId, setActiveTarget, visible]);
 
   const goToStep = (nextStep: number) => {
     setError('');
@@ -153,12 +320,8 @@ export function TutorialOverlay({
     setError('');
     try {
       const completed = await onComplete();
-      if (completed) {
-        setStep(0);
-        setDemoMood(4);
-      } else {
-        setError('Não foi possível concluir o guia. Tente novamente.');
-      }
+      if (completed) setStep(0);
+      else setError('Não foi possível concluir o guia. Tente novamente.');
     } catch {
       setError('Não foi possível concluir o guia. Verifique sua conexão.');
     } finally {
@@ -166,26 +329,106 @@ export function TutorialOverlay({
     }
   };
 
-  const primaryAction = () => {
-    if (isLast) {
-      void complete();
-      return;
-    }
-    goToStep(step + 1);
-  };
+  if (!visible) return null;
+
+  if (current.kind === 'welcome' || current.kind === 'finish') {
+    return (
+      <Modal visible transparent animationType="fade" onRequestClose={() => void complete()} statusBarTranslucent>
+        <View style={styles.welcomeOverlay} accessibilityViewIsModal>
+          <View style={styles.welcomeCard}>
+            <View style={styles.welcomeMascot}>
+              <Text style={styles.welcomeEmoji}>{current.kind === 'welcome' ? '🌱' : '✨'}</Text>
+            </View>
+            <Text style={styles.welcomeEyebrow}>{current.kind === 'welcome' ? 'GUIA INICIAL' : 'GUIA CONCLUÍDO'}</Text>
+            <Text style={styles.welcomeTitle}>{current.title}</Text>
+            <Text style={styles.welcomeBody}>{current.body}</Text>
+            {!!error && <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
+            <View style={styles.welcomeActions}>
+              {current.kind === 'welcome' ? (
+                <Pressable
+                  accessibilityLabel="Pular tutorial"
+                  accessibilityRole="button"
+                  disabled={submitting}
+                  onPress={() => void complete()}
+                  style={({ pressed }) => [styles.skip, touchFeedback(pressed, submitting)]}
+                >
+                  <Text style={styles.skipText}>Pular</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  accessibilityLabel="Etapa anterior"
+                  accessibilityRole="button"
+                  disabled={submitting}
+                  onPress={() => goToStep(step - 1)}
+                  style={({ pressed }) => [styles.backButton, touchFeedback(pressed, submitting)]}
+                >
+                  <ArrowLeft size={18} color={colors.brandInk} />
+                </Pressable>
+              )}
+              <Pressable
+                accessibilityLabel={current.nextLabel}
+                accessibilityRole="button"
+                disabled={submitting}
+                onPress={current.kind === 'finish' ? () => void complete() : () => goToStep(step + 1)}
+                style={({ pressed }) => [styles.primary, touchFeedback(pressed, submitting)]}
+              >
+                {submitting
+                  ? <ActivityIndicator color={colors.onAccent} />
+                  : (
+                    <>
+                      <Text style={styles.primaryText}>{current.nextLabel}</Text>
+                      {current.kind === 'welcome' ? <ArrowRight size={18} color={colors.onAccent} /> : null}
+                    </>
+                  )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={() => void complete()}
-      statusBarTranslucent
-    >
-      <View style={styles.overlay} accessibilityViewIsModal>
-        <View style={styles.card}>
-          <View style={styles.topRow}>
-            <Text style={styles.stepLabel}>GUIA SERENA · {step + 1} DE {steps.length}</Text>
+    <Modal visible transparent animationType="fade" onRequestClose={() => void complete()} statusBarTranslucent>
+      <View style={styles.coachRoot} accessibilityViewIsModal pointerEvents="box-none">
+        {focus ? (
+          <>
+            <View style={[styles.scrim, { left: 0, right: 0, top: 0, height: focus.y }]} />
+            <View style={[styles.scrim, { left: 0, top: focus.y, width: focus.x, height: focus.height }]} />
+            <View style={[styles.scrim, { left: focus.x + focus.width, right: 0, top: focus.y, height: focus.height }]} />
+            <View style={[styles.scrim, { left: 0, right: 0, top: focus.y + focus.height, bottom: 0 }]} />
+            <View
+              pointerEvents="none"
+              style={[
+                styles.focusRing,
+                current.shape === 'circle' ? styles.focusCircle : styles.focusRounded,
+                { left: focus.x, top: focus.y, width: focus.width, height: focus.height },
+              ]}
+            >
+              <View style={styles.focusMarker} />
+            </View>
+          </>
+        ) : (
+          <View style={styles.fullScrim} />
+        )}
+
+        <View
+          style={[
+            styles.coachCard,
+            {
+              left: Math.max(16, (width - Math.min(400, width - 32)) / 2),
+              width: Math.min(400, width - 32),
+            },
+            focus && focus.y > height * 0.52
+              ? { bottom: Math.max(94, height - focus.y + 18) }
+              : { top: focus ? Math.min(height - 250, focus.y + focus.height + 18) : height * 0.3 },
+          ]}
+        >
+          <View style={styles.coachTop}>
+            <View>
+              <Text style={styles.coachProgress}>PASSO {step} DE {steps.length - 2}</Text>
+              <Text style={styles.coachArea}>{current.area.toUpperCase()}</Text>
+            </View>
             <Pressable
               accessibilityLabel="Pular e concluir guia"
               accessibilityRole="button"
@@ -193,130 +436,46 @@ export function TutorialOverlay({
               onPress={() => void complete()}
               style={({ pressed }) => [styles.close, touchFeedback(pressed, submitting)]}
             >
-              <X size={18} color={colors.brandInk} />
+              <X size={17} color={colors.brandInk} />
             </Pressable>
           </View>
-
-          <View style={styles.progress} accessibilityLabel={`Etapa ${step + 1} de ${steps.length}`}>
-            {steps.map((item, index) => (
-              <View key={item.area} style={[styles.dot, index <= step && styles.dotActive]} />
-            ))}
-          </View>
-
-          <ScrollView
-            contentContainerStyle={styles.content}
-            showsVerticalScrollIndicator={false}
-            bounces={false}
-          >
-            <Text style={styles.accessLabel}>ÁREA EM DESTAQUE</Text>
-            <View style={styles.areaMap}>
-              {areas.map((area) => {
-                const active = area.route === current.route;
-                const danger = area.route === '/crise';
-                return (
-                  <View
-                    accessibilityLabel={`${area.label}${active ? ', área atual' : ''}`}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: active }}
-                    key={area.route}
-                    style={[styles.areaItem, active && styles.areaItemActive, active && danger && styles.areaItemDanger]}
-                  >
-                    <Text style={[styles.areaEmoji, active && styles.areaTextActive]}>{area.emoji}</Text>
-                    <Text style={[styles.areaText, active && styles.areaTextActive]}>{area.label}</Text>
-                  </View>
-                );
-              })}
+          {!focus ? (
+            <View style={styles.loadingTarget}>
+              <ActivityIndicator color={colors.brandStrong} />
+              <Text style={styles.loadingText}>Localizando o item na tela…</Text>
             </View>
-
-            <View style={styles.hero}>
-              <View style={styles.mascotWrap}>
-                <Text style={styles.mascot}>{current.emoji}</Text>
-              </View>
-              <View style={styles.heroCopy}>
-                <Text style={styles.eyebrow}>VOCÊ ESTÁ EM {current.area.toUpperCase()}</Text>
-                <Text style={styles.title}>{current.title}</Text>
-              </View>
-            </View>
-            <Text style={styles.body}>{current.body}</Text>
-
-            {current.route === '/humor' ? (
-              <View style={styles.demo}>
-                <View style={styles.demoHeader}>
-                  <Text style={styles.demoTitle}>Exemplo prático</Text>
-                  <Text style={styles.demoBadge}>NÃO SERÁ SALVO</Text>
+          ) : (
+            <>
+              <Text style={styles.coachTitle}>{current.title}</Text>
+              <Text style={styles.coachBody}>{current.body}</Text>
+              {current.hint ? (
+                <View style={styles.hint}>
+                  <View style={styles.hintDot} />
+                  <Text style={styles.hintText}>{current.hint}</Text>
                 </View>
-                <Text style={styles.demoInstruction}>1. Escolha como o dia está se sentindo:</Text>
-                <View accessibilityRole="radiogroup" style={styles.moodRow}>
-                  {moodOptions.map((mood) => {
-                    const selected = demoMood === mood.score;
-                    return (
-                      <Pressable
-                        accessibilityLabel={`${mood.score} de 5, ${mood.label}`}
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected }}
-                        key={mood.score}
-                        onPress={() => setDemoMood(mood.score)}
-                        style={({ pressed }) => [styles.moodOption, selected && styles.moodOptionSelected, touchFeedback(pressed)]}
-                      >
-                        <Text style={styles.moodEmoji}>{mood.emoji}</Text>
-                        <Text style={[styles.moodScore, selected && styles.moodScoreSelected]}>{mood.score}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <Text accessibilityLiveRegion="polite" style={styles.demoResult}>
-                  {selectedMood.emoji} {selectedMood.label}
-                </Text>
-                <Text style={styles.demoInstruction}>2. Se quiser, acrescente uma nota:</Text>
-                <View style={styles.noteExample}>
-                  <Text style={styles.noteLabel}>Nota opcional</Text>
-                  <Text style={styles.noteText}>{selectedMood.note}</Text>
-                </View>
-                <Text style={styles.demoInstruction}>3. Toque em “Salvar Registro” na tela de Humor.</Text>
-                <Text style={styles.demoHint}>O registro real só é criado quando você confirma na tela. Este exemplo serve apenas para treinar.</Text>
-              </View>
-            ) : null}
-
-            <View style={styles.highlights}>
-              {current.highlights.map((highlight) => (
-                <View key={highlight} style={styles.highlightRow}>
-                  <View style={styles.bullet} />
-                  <Text style={styles.highlightText}>{highlight}</Text>
-                </View>
-              ))}
-            </View>
-          </ScrollView>
-
+              ) : null}
+            </>
+          )}
           {!!error && <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
-          <View style={styles.actions}>
-            {step > 0 ? (
-              <Pressable
-                accessibilityLabel="Etapa anterior"
-                accessibilityRole="button"
-                disabled={submitting}
-                onPress={() => goToStep(step - 1)}
-                style={({ pressed }) => [styles.secondary, touchFeedback(pressed, submitting)]}
-              >
-                <ArrowLeft size={18} color={colors.brandInk} />
-              </Pressable>
-            ) : (
-              <View style={styles.secondaryPlaceholder} />
-            )}
+          <View style={styles.coachActions}>
             <Pressable
-              accessibilityLabel={isLast ? 'Concluir guia' : current.nextLabel}
+              accessibilityLabel="Etapa anterior"
               accessibilityRole="button"
               disabled={submitting}
-              onPress={primaryAction}
-              style={({ pressed }) => [styles.primary, touchFeedback(pressed, submitting)]}
+              onPress={() => goToStep(step - 1)}
+              style={({ pressed }) => [styles.backButton, touchFeedback(pressed, submitting)]}
             >
-              {submitting
-                ? <ActivityIndicator color={colors.onAccent} />
-                : (
-                  <>
-                    <Text style={styles.primaryText}>{current.nextLabel}</Text>
-                    {!isLast ? <ArrowRight size={18} color={colors.onAccent} /> : null}
-                  </>
-                )}
+              <ArrowLeft size={18} color={colors.brandInk} />
+            </Pressable>
+            <Pressable
+              accessibilityLabel={current.nextLabel}
+              accessibilityRole="button"
+              disabled={submitting || !focus}
+              onPress={() => goToStep(step + 1)}
+              style={({ pressed }) => [styles.primary, !focus && styles.disabled, touchFeedback(pressed, submitting || !focus)]}
+            >
+              <Text style={styles.primaryText}>{current.nextLabel}</Text>
+              <ArrowRight size={18} color={colors.onAccent} />
             </Pressable>
           </View>
         </View>
@@ -326,291 +485,205 @@ export function TutorialOverlay({
 }
 
 const styles = StyleSheet.create({
-  overlay: {
+  welcomeOverlay: {
     alignItems: 'center',
     backgroundColor: colors.overlay,
     flex: 1,
-    justifyContent: 'flex-end',
-    paddingBottom: 92,
-    paddingHorizontal: 14,
-    paddingTop: 14,
+    justifyContent: 'center',
+    padding: 20,
   },
-  card: {
+  welcomeCard: {
+    alignItems: 'center',
     backgroundColor: colors.surface,
     borderColor: colors.glassBorder,
     borderRadius: radii.xl,
     borderWidth: 1,
-    maxHeight: '82%',
-    maxWidth: 480,
-    overflow: 'hidden',
+    maxWidth: 430,
+    padding: 26,
     width: '100%',
     ...shadows.glass,
   },
-  topRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingTop: 14,
-  },
-  stepLabel: {
-    color: colors.brandStrong,
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 10,
-    letterSpacing: 1.2,
-  },
-  close: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radii.pill,
-    height: 36,
-    justifyContent: 'center',
-    width: 36,
-  },
-  progress: {
-    flexDirection: 'row',
-    gap: 5,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-  },
-  dot: {
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radii.pill,
-    flex: 1,
-    height: 5,
-  },
-  dotActive: {
-    backgroundColor: colors.brandStrong,
-  },
-  content: {
-    paddingBottom: 14,
-    paddingHorizontal: 18,
-  },
-  accessLabel: {
-    color: colors.softMuted,
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 9,
-    letterSpacing: 1.1,
-    marginBottom: 7,
-  },
-  areaMap: {
-    flexDirection: 'row',
-    gap: 5,
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  areaItem: {
-    alignItems: 'center',
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    flex: 1,
-    minHeight: 47,
-    paddingHorizontal: 2,
-    paddingVertical: 5,
-  },
-  areaItemActive: {
-    backgroundColor: colors.brandStrong,
-    borderColor: colors.brandStrong,
-    transform: [{ scale: 1.05 }],
-  },
-  areaItemDanger: {
-    backgroundColor: colors.danger,
-    borderColor: colors.danger,
-  },
-  areaEmoji: {
-    color: colors.brandInk,
-    fontFamily: fonts.headingBold,
-    fontSize: 14,
-  },
-  areaText: {
-    color: colors.muted,
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 8,
-    marginTop: 2,
-  },
-  areaTextActive: {
-    color: colors.onDanger,
-  },
-  hero: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 12,
-  },
-  mascotWrap: {
+  welcomeMascot: {
     alignItems: 'center',
     backgroundColor: colors.greenSoft,
     borderColor: colors.success,
-    borderRadius: radii.lg,
+    borderRadius: 48,
     borderWidth: 1,
-    height: 58,
+    height: 92,
     justifyContent: 'center',
-    width: 58,
+    marginBottom: 18,
+    width: 92,
   },
-  mascot: {
-    fontSize: 31,
+  welcomeEmoji: {
+    fontSize: 48,
   },
-  heroCopy: {
+  welcomeEyebrow: {
+    color: colors.brandStrong,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 10,
+    letterSpacing: 1.6,
+  },
+  welcomeTitle: {
+    color: colors.ink,
+    fontFamily: fonts.headingBold,
+    fontSize: 24,
+    marginTop: 6,
+    textAlign: 'center',
+  },
+  welcomeBody: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 14,
+    lineHeight: 22,
+    marginTop: 10,
+    textAlign: 'center',
+  },
+  welcomeActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 24,
+    width: '100%',
+  },
+  skip: {
+    alignItems: 'center',
     flex: 1,
+    justifyContent: 'center',
+    minHeight: 48,
   },
-  eyebrow: {
+  skipText: {
+    color: colors.muted,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 13,
+  },
+  coachRoot: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  scrim: {
+    backgroundColor: colors.overlay,
+    position: 'absolute',
+  },
+  fullScrim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.overlay,
+  },
+  focusRing: {
+    alignItems: 'flex-end',
+    borderColor: colors.primary,
+    borderWidth: 4,
+    justifyContent: 'flex-start',
+    position: 'absolute',
+    ...shadows.liquid,
+  },
+  focusCircle: {
+    borderRadius: radii.pill,
+  },
+  focusRounded: {
+    borderRadius: radii.lg,
+  },
+  focusMarker: {
+    backgroundColor: colors.primary,
+    borderColor: colors.surface,
+    borderRadius: radii.pill,
+    borderWidth: 3,
+    height: 18,
+    marginRight: -8,
+    marginTop: -8,
+    width: 18,
+  },
+  coachCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.glassBorder,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    padding: 18,
+    position: 'absolute',
+    ...shadows.glass,
+  },
+  coachTop: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  coachProgress: {
     color: colors.brandStrong,
     fontFamily: fonts.bodySemiBold,
     fontSize: 9,
     letterSpacing: 1,
   },
-  title: {
+  coachArea: {
+    color: colors.softMuted,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 9,
+    letterSpacing: 1,
+    marginTop: 2,
+  },
+  close: {
+    alignItems: 'center',
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radii.pill,
+    height: 34,
+    justifyContent: 'center',
+    width: 34,
+  },
+  coachTitle: {
     color: colors.ink,
     fontFamily: fonts.headingBold,
-    fontSize: 22,
-    lineHeight: 26,
-    marginTop: 3,
+    fontSize: 21,
+    marginTop: 12,
   },
-  body: {
+  coachBody: {
     color: colors.muted,
     fontFamily: fonts.body,
     fontSize: 12,
     lineHeight: 19,
-    marginTop: 10,
+    marginTop: 7,
   },
-  demo: {
+  hint: {
+    alignItems: 'flex-start',
     backgroundColor: colors.brandSoft,
-    borderColor: colors.glassBorder,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    gap: 8,
-    marginTop: 14,
-    padding: 13,
-  },
-  demoHeader: {
-    alignItems: 'center',
+    borderRadius: radii.md,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 11,
+    padding: 10,
   },
-  demoTitle: {
-    color: colors.ink,
-    fontFamily: fonts.headingBold,
-    fontSize: 16,
+  hintDot: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.pill,
+    height: 8,
+    marginTop: 4,
+    width: 8,
   },
-  demoBadge: {
-    color: colors.infoStrong,
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 8,
-    letterSpacing: 0.7,
-  },
-  demoInstruction: {
+  hintText: {
     color: colors.brandInk,
+    flex: 1,
     fontFamily: fonts.bodySemiBold,
     fontSize: 10,
     lineHeight: 15,
   },
-  moodRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  moodOption: {
+  loadingTarget: {
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    flex: 1,
-    paddingVertical: 6,
+    gap: 9,
+    minHeight: 100,
+    justifyContent: 'center',
   },
-  moodOptionSelected: {
-    borderColor: colors.brandStrong,
-    borderWidth: 2,
-  },
-  moodEmoji: {
-    fontSize: 20,
-  },
-  moodScore: {
+  loadingText: {
     color: colors.muted,
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 9,
-  },
-  moodScoreSelected: {
-    color: colors.brandStrong,
-  },
-  demoResult: {
-    color: colors.primaryStrong,
-    fontFamily: fonts.headingBold,
-    fontSize: 14,
-  },
-  noteExample: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    padding: 10,
-  },
-  noteLabel: {
-    color: colors.softMuted,
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 8,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-  },
-  noteText: {
-    color: colors.ink,
     fontFamily: fonts.body,
     fontSize: 11,
-    lineHeight: 17,
-    marginTop: 3,
   },
-  demoHint: {
-    color: colors.muted,
-    fontFamily: fonts.body,
-    fontSize: 9,
-    lineHeight: 14,
-  },
-  highlights: {
-    gap: 8,
+  coachActions: {
+    flexDirection: 'row',
+    gap: 9,
     marginTop: 14,
   },
-  highlightRow: {
-    alignItems: 'flex-start',
-    flexDirection: 'row',
-    gap: 9,
-  },
-  bullet: {
-    backgroundColor: colors.primary,
-    borderRadius: radii.pill,
-    height: 7,
-    marginTop: 6,
-    width: 7,
-  },
-  highlightText: {
-    color: colors.brandInk,
-    flex: 1,
-    fontFamily: fonts.body,
-    fontSize: 11,
-    lineHeight: 17,
-  },
-  error: {
-    color: colors.danger,
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 11,
-    paddingHorizontal: 18,
-    paddingTop: 8,
-  },
-  actions: {
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-    flexDirection: 'row',
-    gap: 9,
-    padding: 14,
-  },
-  secondary: {
+  backButton: {
     alignItems: 'center',
     backgroundColor: colors.brandSoft,
     borderRadius: radii.lg,
     height: 48,
     justifyContent: 'center',
     width: 52,
-  },
-  secondaryPlaceholder: {
-    width: 0,
   },
   primary: {
     alignItems: 'center',
@@ -627,5 +700,14 @@ const styles = StyleSheet.create({
     color: colors.onAccent,
     fontFamily: fonts.heading,
     fontSize: 15,
+  },
+  disabled: {
+    opacity: 0.55,
+  },
+  error: {
+    color: colors.danger,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 11,
+    marginTop: 10,
   },
 });

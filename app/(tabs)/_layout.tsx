@@ -3,7 +3,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Redirect, router, Tabs } from 'expo-router';
 import { AlertTriangle, CheckSquare, Heart, Home, Smile, User } from 'lucide-react-native';
 import { AppHeader, LoadingScreen } from '../../src/mobile/components/ui';
-import { TutorialOverlay, TutorialRoute } from '../../src/mobile/components/TutorialOverlay';
+import {
+  GuideTarget,
+  TutorialOverlay,
+  TutorialRoute,
+  TutorialTargetProvider,
+} from '../../src/mobile/components/TutorialOverlay';
 import { useApp } from '../../src/mobile/context/AppContext';
 import { colors, fonts, shadows } from '../../src/mobile/theme';
 
@@ -24,7 +29,7 @@ export default function TabsLayout() {
   if (!isLoggedIn) return <Redirect href="/login" />;
 
   return (
-    <>
+    <TutorialTargetProvider>
       <Tabs
       screenOptions={({ route }) => ({
         header: ({ options }) => <AppHeader title={(options.title as string) || route.name} initials={initials} />,
@@ -48,7 +53,11 @@ export default function TabsLayout() {
         options={{
           title: 'Regulador de Humor',
           tabBarLabel: 'Humor',
-          tabBarIcon: ({ color }) => <Smile size={21} color={color} />,
+          tabBarIcon: ({ color }) => (
+            <GuideTarget id="tab-humor" style={styles.guideTarget}>
+              <Smile size={21} color={color} />
+            </GuideTarget>
+          ),
         }}
       />
       <Tabs.Screen
@@ -57,10 +66,12 @@ export default function TabsLayout() {
           title: 'Central de Crise',
           tabBarLabel: '',
           tabBarIcon: ({ focused }) => (
-            <View style={[styles.sosButton, focused && { backgroundColor: colors.brandInk }]}>
-              <AlertTriangle size={17} color={colors.onDanger} />
-              <Text style={styles.sosText}>SOS</Text>
-            </View>
+            <GuideTarget id="tab-sos" style={styles.guideTarget}>
+              <View style={[styles.sosButton, focused && { backgroundColor: colors.brandInk }]}>
+                <AlertTriangle size={17} color={colors.onDanger} />
+                <Text style={styles.sosText}>SOS</Text>
+              </View>
+            </GuideTarget>
           ),
         }}
       />
@@ -69,7 +80,11 @@ export default function TabsLayout() {
         options={{
           title: 'Minhas Tarefas',
           tabBarLabel: 'Tarefas',
-          tabBarIcon: ({ color }) => <CheckSquare size={21} color={color} />,
+          tabBarIcon: ({ color }) => (
+            <GuideTarget id="tab-tasks" style={styles.guideTarget}>
+              <CheckSquare size={21} color={color} />
+            </GuideTarget>
+          ),
         }}
       />
       <Tabs.Screen
@@ -77,7 +92,11 @@ export default function TabsLayout() {
         options={{
           title: 'Bem-estar',
           tabBarLabel: 'Zen',
-          tabBarIcon: ({ color }) => <Heart size={21} color={color} />,
+          tabBarIcon: ({ color }) => (
+            <GuideTarget id="tab-zen" style={styles.guideTarget}>
+              <Heart size={21} color={color} />
+            </GuideTarget>
+          ),
         }}
       />
       <Tabs.Screen
@@ -85,7 +104,11 @@ export default function TabsLayout() {
         options={{
           title: 'Meu Perfil',
           tabBarLabel: 'Perfil',
-          tabBarIcon: ({ color }) => <User size={21} color={color} />,
+          tabBarIcon: ({ color }) => (
+            <GuideTarget id="tab-profile" style={styles.guideTarget}>
+              <User size={21} color={color} />
+            </GuideTarget>
+          ),
         }}
       />
       </Tabs>
@@ -94,11 +117,17 @@ export default function TabsLayout() {
         onNavigate={navigateTutorial}
         onComplete={completeTutorial}
       />
-    </>
+    </TutorialTargetProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  guideTarget: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 26,
+    minWidth: 30,
+  },
   tabBar: {
     alignSelf: 'center',
     backgroundColor: colors.glassStrong,

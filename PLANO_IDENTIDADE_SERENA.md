@@ -97,7 +97,7 @@ Esta matriz registra a solicitação posterior de implementar também os requisi
 | RF09 | Projeto Front-End Avançado | Pontos por tarefa e loja virtual da planta; troca por água reduziu os pontos e aumentou o crescimento na interface. |
 | RF10 | Projeto Front-End Avançado | `CrisisScreen.tsx` mantém contatos 188/192/193 e protocolos passo a passo disponíveis localmente. |
 | RF11 | Projeto Front-End Avançado | Cronômetro animado, três técnicas e persistência de sessões em `WellbeingScreen.tsx`; contagem regressiva e API verificadas. |
-| RF12 | Novos Requisitos | Visita guiada em seis etapas que abre e destaca Início, Humor, Tarefas, Zen, SOS e Perfil; inclui progresso, retorno, saída e retomada pelo perfil. |
+| RF12 | Novos Requisitos | Cartão de boas-vindas seguido por oito coachmarks que destacam alvos reais em Humor, Tarefas, Zen, SOS e Perfil; inclui retorno, saída, conclusão e retomada pelo perfil. |
 | RF13 | Novos Requisitos | Planta Serena, água, adubo, florescimento e adesivos em `TasksScreen.tsx` e `/rewards/plant/purchase`. |
 | RF14 | Novos Requisitos | Preferência explícita controla a presença de notas nos relatórios CSV, PDF e mensal; alternância verificada. |
 | RF15 | Novos Requisitos | Mensagem motivacional e pergunta reflexiva variam com cada nível de humor em `MoodScreen.tsx`. |
@@ -115,17 +115,18 @@ Esta matriz registra a solicitação posterior de implementar também os requisi
 | RNF06 | Novos Requisitos | Layout web/mobile validado em 1365 px e 390 px, inclusive com alto contraste e texto ampliado ativos. |
 | RNF07 | Novos Requisitos | JWT, bcrypt, 2FA, autorização por proprietário, rate limit de autenticação, CORS de produção, criptografia e consentimento LGPD. |
 | RNF08 | Novos Requisitos | Alto contraste, texto ampliado e modos para deuteranopia, protanopia e tritanopia persistidos no perfil e aplicados ao app. |
-| RNF09 | Novos Requisitos | A planta Serena contextualiza cada área e conduz uma demonstração interativa de humor sem criar dados reais. |
+| RNF09 | Novos Requisitos | A planta Serena conduz o tutorial geral com escurecimento seletivo, anel de foco e demonstração de humor sem criar dados reais. |
 | RNF10 | Novos Requisitos | Termos acessíveis no cadastro e perfil; criação de conta exige consentimento registrado. |
 
 ### Diretrizes de interação do guia
 
-- **Orientação espacial:** o mapa das seis áreas permanece visível e a etapa abre a rota real correspondente.
-- **Divulgação progressiva:** uma finalidade principal e até três capacidades por etapa, com posição `N de 6`.
-- **Aprender fazendo:** o primeiro avanço abre Humor e permite testar os cinco estados e uma nota de exemplo.
-- **Prevenção de erro:** a demonstração declara que não será salva e não chama a API de registros.
-- **Controle do usuário:** voltar, avançar e sair permanecem disponíveis; a conclusão só fecha após persistir a preferência.
-- **Acessibilidade:** controles têm papel, rótulo, estado selecionado e mensagens de erro anunciadas.
+- **Boas-vindas simples:** o primeiro contato preserva o cartão central com mascote, mensagem curta, `Pular` e `Próximo`.
+- **Foco espacial:** após `Próximo`, quatro áreas escurecidas formam uma abertura sobre o alvo real; um anel e marcador indicam onde clicar.
+- **Divulgação progressiva:** cada coachmark apresenta uma ação, posição `Passo N de 8`, contexto curto e controles persistentes.
+- **Aprender no contexto:** Humor destaca, em sequência, o emoji “Bom”, a nota de exemplo e o botão `Salvar Registro`.
+- **Prevenção de erro:** valores demonstrativos vivem apenas no estado da tela e não chamam a API; ao sair da área, são descartados.
+- **Tutorial geral:** Tarefas, Zen, SOS e Perfil são explicados enquanto o foco aponta para seus acessos reais na barra inferior.
+- **Controle e acessibilidade:** voltar, avançar e sair permanecem disponíveis, com papéis, rótulos, estados e erros anunciados.
 
 ### Verificação executada
 
