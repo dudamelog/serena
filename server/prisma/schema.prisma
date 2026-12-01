@@ -28,9 +28,20 @@ model User {
   emailVerified     Boolean            @default(false)
   points            Int                @default(0)
   streak            Int                @default(0)
-  breathingSessions Int                @default(0)
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
+  breathingSessions          Int                @default(0)
+  includeMoodNotesInReports Boolean            @default(false)
+  tutorialCompleted         Boolean            @default(false)
+  highContrast              Boolean            @default(false)
+  colorVisionMode           String             @default("default")
+  largeText                 Boolean            @default(false)
+  termsAcceptedAt           DateTime?
+  plantWater                Int                @default(0)
+  plantFertilizer           Int                @default(0)
+  plantStickers             Int                @default(0)
+  plantGrowth               Int                @default(0)
+  plantBloomed              Boolean            @default(false)
+  createdAt                 DateTime           @default(now())
+  updatedAt                 DateTime           @updatedAt
   authCodes         AuthCode[]
   devices           UserDevice[]
   moodEntries       MoodEntry[]

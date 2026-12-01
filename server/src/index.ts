@@ -7,7 +7,7 @@ import express, { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import jwt from 'jsonwebtoken';
 import PDFDocument from 'pdfkit';
-import { AuthPurpose, Difficulty, PrismaClient, User } from '@prisma/client';
+import { AuthPurpose, Difficulty, MoodEntry, PrismaClient, User } from '@prisma/client';
 import { Resend } from 'resend';
 import { z } from 'zod';
 
@@ -21,16 +21,50 @@ const emailFrom = process.env.EMAIL_FROM || 'Serena <onboarding@resend.dev>';
 const emailDevCode = process.env.EMAIL_DEV_CODE || '123456';
 const jwtSecret = process.env.JWT_SECRET || 'serena-dev-secret';
 
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET é obrigatório em produção.');
+}
+
+const moodNoteKey = crypto.createHash('sha256').update(`serena:mood-notes:${jwtSecret}`).digest();
+const encryptedNotePrefix = 'serena:v1:';
+const authAttempts = new Map<string, { count: number; resetAt: number }>();
+
 type AuthRequest = Request & { userId?: string };
 
 app.use(helmet());
-app.use(cors({ origin: true, credentials: true }));
+app.use(cors({
+  origin: process.env.NODE_ENV === 'production' ? appUrl : true,
+  credentials: true,
+}));
 app.use(express.json({ limit: '1mb' }));
+app.use((_req, res, next) => {
+  res.set('cache-control', 'no-store');
+  next();
+});
+app.use('/auth', (req, res, next) => {
+  const key = req.ip || req.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  const current = authAttempts.get(key);
+  if (!current || current.resetAt <= now) {
+    authAttempts.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
+    if (authAttempts.size > 10_000) {
+      const oldest = authAttempts.keys().next().value;
+      if (oldest) authAttempts.delete(oldest);
+    }
+    return next();
+  }
+  if (current.count >= 30) {
+    return res.status(429).json({ error: 'rate_limited', message: 'Tente novamente em alguns minutos.' });
+  }
+  current.count += 1;
+  next();
+});
 
 const registerSchema = z.object({
   name: z.string().min(2),
   email: z.string().email(),
   password: z.string().min(6),
+  acceptTerms: z.literal(true),
 });
 const verifyEmailCodeSchema = z.object({
   email: z.string().email(),
@@ -65,6 +99,16 @@ const taskSchema = z.object({
   difficulty: z.nativeEnum(Difficulty),
   category: z.string().min(1).max(60),
 });
+const preferencesSchema = z.object({
+  includeMoodNotesInReports: z.boolean().optional(),
+  tutorialCompleted: z.boolean().optional(),
+  highContrast: z.boolean().optional(),
+  colorVisionMode: z.enum(['default', 'deuteranopia', 'protanopia', 'tritanopia']).optional(),
+  largeText: z.boolean().optional(),
+});
+const plantPurchaseSchema = z.object({
+  item: z.enum(['water', 'fertilizer', 'bloom', 'sticker']),
+});
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
@@ -84,6 +128,35 @@ function routeParam(value: string | string[] | undefined) {
 
 function hashSecret(value: string) {
   return crypto.createHash('sha256').update(value).digest('hex');
+}
+
+function encryptMoodNote(note: string) {
+  if (!note) return '';
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', moodNoteKey, iv);
+  const encrypted = Buffer.concat([cipher.update(note, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${encryptedNotePrefix}${iv.toString('base64url')}:${tag.toString('base64url')}:${encrypted.toString('base64url')}`;
+}
+
+function decryptMoodNote(note: string | null) {
+  if (!note || !note.startsWith(encryptedNotePrefix)) return note || '';
+  const [ivEncoded, tagEncoded, encryptedEncoded] = note.slice(encryptedNotePrefix.length).split(':');
+  if (!ivEncoded || !tagEncoded || !encryptedEncoded) throw new Error('invalid_encrypted_mood_note');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', moodNoteKey, Buffer.from(ivEncoded, 'base64url'));
+  decipher.setAuthTag(Buffer.from(tagEncoded, 'base64url'));
+  return Buffer.concat([
+    decipher.update(Buffer.from(encryptedEncoded, 'base64url')),
+    decipher.final(),
+  ]).toString('utf8');
+}
+
+function publicMood(entry: MoodEntry) {
+  return {
+    ...entry,
+    date: toIsoDate(entry.date),
+    note: decryptMoodNote(entry.note),
+  };
 }
 
 function makeCode() {
@@ -111,6 +184,17 @@ function publicUser(user: User) {
     points: user.points,
     streak: user.streak,
     breathingSessions: user.breathingSessions,
+    includeMoodNotesInReports: user.includeMoodNotesInReports,
+    tutorialCompleted: user.tutorialCompleted,
+    highContrast: user.highContrast,
+    colorVisionMode: user.colorVisionMode,
+    largeText: user.largeText,
+    termsAccepted: Boolean(user.termsAcceptedAt),
+    plantWater: user.plantWater,
+    plantFertilizer: user.plantFertilizer,
+    plantStickers: user.plantStickers,
+    plantGrowth: user.plantGrowth,
+    plantBloomed: user.plantBloomed,
   };
 }
 
@@ -204,6 +288,15 @@ app.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'serena-api' });
 });
 
+app.get('/health/ready', async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ ok: true, service: 'serena-api', database: 'ready' });
+  } catch {
+    res.status(503).json({ ok: false, service: 'serena-api', database: 'unavailable' });
+  }
+});
+
 app.post('/auth/register', async (req, res, next) => {
   try {
     const body = registerSchema.parse(req.body);
@@ -216,13 +309,18 @@ app.post('/auth/register', async (req, res, next) => {
     const user = existingUser
       ? await prisma.user.update({
         where: { id: existingUser.id },
-        data: { name: body.name.trim(), passwordHash },
+        data: {
+          name: body.name.trim(),
+          passwordHash,
+          termsAcceptedAt: new Date(),
+        },
       })
       : await prisma.user.create({
         data: {
           name: body.name.trim(),
           email,
           passwordHash,
+          termsAcceptedAt: new Date(),
         },
       });
     const delivery = await sendVerificationEmail(user);
@@ -386,8 +484,10 @@ app.post('/auth/forgot-password', async (req, res, next) => {
   try {
     const email = normalizeEmail(z.object({ email: z.string().email() }).parse(req.body).email);
     const user = await prisma.user.findUnique({ where: { email } });
+    let devToken: string | undefined;
     if (user) {
       const token = makeToken();
+      if (!resend) devToken = token;
       await prisma.authCode.create({
         data: {
           email,
@@ -406,7 +506,7 @@ app.post('/auth/forgot-password', async (req, res, next) => {
         </div>
       `);
     }
-    res.json({ message: 'if_email_exists_reset_sent' });
+    res.json({ message: 'if_email_exists_reset_sent', ...(devToken ? { devToken } : {}) });
   } catch (error) {
     next(error);
   }
@@ -444,13 +544,26 @@ app.get('/me', requireAuth, async (req: AuthRequest, res, next) => {
   }
 });
 
+app.patch('/me/preferences', requireAuth, async (req: AuthRequest, res, next) => {
+  try {
+    const preferences = preferencesSchema.parse(req.body);
+    const user = await prisma.user.update({
+      where: { id: req.userId },
+      data: preferences,
+    });
+    res.json({ user: publicUser(user) });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.get('/moods', requireAuth, async (req: AuthRequest, res, next) => {
   try {
     const moods = await prisma.moodEntry.findMany({
       where: { userId: req.userId },
       orderBy: { date: 'desc' },
     });
-    res.json({ moods: moods.map((entry) => ({ ...entry, date: toIsoDate(entry.date) })) });
+    res.json({ moods: moods.map(publicMood) });
   } catch (error) {
     next(error);
   }
@@ -461,10 +574,15 @@ app.post('/moods', requireAuth, async (req: AuthRequest, res, next) => {
     const body = moodSchema.parse(req.body);
     const mood = await prisma.moodEntry.upsert({
       where: { userId_date: { userId: req.userId!, date: dateOnly(body.date) } },
-      update: { mood: body.mood, note: body.note },
-      create: { userId: req.userId!, date: dateOnly(body.date), mood: body.mood, note: body.note },
+      update: { mood: body.mood, note: encryptMoodNote(body.note) },
+      create: {
+        userId: req.userId!,
+        date: dateOnly(body.date),
+        mood: body.mood,
+        note: encryptMoodNote(body.note),
+      },
     });
-    res.status(201).json({ mood: { ...mood, date: toIsoDate(mood.date) } });
+    res.status(201).json({ mood: publicMood(mood) });
   } catch (error) {
     next(error);
   }
@@ -478,11 +596,11 @@ app.patch('/moods/:id', requireAuth, async (req: AuthRequest, res, next) => {
       where: { id, userId: req.userId! },
       data: {
         mood: body.mood,
-        note: body.note,
+        note: body.note === undefined ? undefined : encryptMoodNote(body.note),
         date: body.date ? dateOnly(body.date) : undefined,
       },
     });
-    res.json({ mood: { ...mood, date: toIsoDate(mood.date) } });
+    res.json({ mood: publicMood(mood) });
   } catch (error) {
     next(error);
   }
@@ -553,6 +671,41 @@ app.delete('/tasks/:id', requireAuth, async (req: AuthRequest, res, next) => {
   }
 });
 
+app.get('/rewards/plant', requireAuth, async (req: AuthRequest, res, next) => {
+  try {
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: req.userId } });
+    res.json({ user: publicUser(user) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post('/rewards/plant/purchase', requireAuth, async (req: AuthRequest, res, next) => {
+  try {
+    const { item } = plantPurchaseSchema.parse(req.body);
+    const current = await prisma.user.findUniqueOrThrow({ where: { id: req.userId } });
+    const costs = { water: 25, fertilizer: 50, bloom: 100, sticker: 75 } as const;
+    const cost = costs[item];
+    if (current.points < cost) {
+      return res.status(400).json({ error: 'insufficient_points' });
+    }
+    if (item === 'bloom' && current.plantGrowth < 60) {
+      return res.status(400).json({ error: 'plant_not_ready' });
+    }
+    const data = item === 'water'
+      ? { points: { decrement: cost }, plantWater: { increment: 1 }, plantGrowth: Math.min(100, current.plantGrowth + 5) }
+      : item === 'fertilizer'
+        ? { points: { decrement: cost }, plantFertilizer: { increment: 1 }, plantGrowth: Math.min(100, current.plantGrowth + 15) }
+        : item === 'sticker'
+          ? { points: { decrement: cost }, plantStickers: { increment: 1 } }
+          : { points: { decrement: cost }, plantGrowth: 100, plantBloomed: true };
+    const user = await prisma.user.update({ where: { id: current.id }, data });
+    res.json({ user: publicUser(user), purchased: item, cost });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.post('/wellbeing/sessions', requireAuth, async (req: AuthRequest, res, next) => {
   try {
     const body = z.object({ pattern: z.string().min(1), durationSec: z.number().int().min(1) }).parse(req.body);
@@ -592,11 +745,20 @@ app.get('/reports/mood-monthly', requireAuth, async (req: AuthRequest, res, next
   try {
     const now = new Date();
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const moods = await prisma.moodEntry.findMany({
-      where: { userId: req.userId, date: { gte: start } },
-      orderBy: { date: 'asc' },
+    const [user, moods] = await Promise.all([
+      prisma.user.findUniqueOrThrow({ where: { id: req.userId } }),
+      prisma.moodEntry.findMany({
+        where: { userId: req.userId, date: { gte: start } },
+        orderBy: { date: 'asc' },
+      }),
+    ]);
+    res.json({
+      moods: moods.map((entry) => ({
+        date: toIsoDate(entry.date),
+        mood: entry.mood,
+        ...(user.includeMoodNotesInReports ? { note: decryptMoodNote(entry.note) } : {}),
+      })),
     });
-    res.json({ moods: moods.map((entry) => ({ date: toIsoDate(entry.date), mood: entry.mood })) });
   } catch (error) {
     next(error);
   }
@@ -604,11 +766,14 @@ app.get('/reports/mood-monthly', requireAuth, async (req: AuthRequest, res, next
 
 app.get('/exports/mood.csv', requireAuth, async (req: AuthRequest, res, next) => {
   try {
-    const moods = await prisma.moodEntry.findMany({ where: { userId: req.userId }, orderBy: { date: 'desc' } });
+    const [user, moods] = await Promise.all([
+      prisma.user.findUniqueOrThrow({ where: { id: req.userId } }),
+      prisma.moodEntry.findMany({ where: { userId: req.userId }, orderBy: { date: 'desc' } }),
+    ]);
     const csv = stringify(moods.map((entry) => ({
       date: toIsoDate(entry.date),
       mood: entry.mood,
-      note: entry.note || '',
+      note: user.includeMoodNotesInReports ? decryptMoodNote(entry.note) : '',
     })), { header: true });
     res.header('content-type', 'text/csv; charset=utf-8');
     res.attachment('serena-humor.csv').send(csv);
@@ -661,6 +826,16 @@ app.get('/exports/user-report.pdf', requireAuth, async (req: AuthRequest, res, n
     doc.text(`Tarefas concluídas: ${completed.length}/${tasks.length}`);
     doc.text(`Pontos: ${user.points}`);
     doc.text(`Sessões de respiração: ${user.breathingSessions}`);
+    if (user.includeMoodNotesInReports) {
+      const notes = moods
+        .map((entry) => ({ date: toIsoDate(entry.date), note: decryptMoodNote(entry.note) }))
+        .filter((entry) => entry.note);
+      if (notes.length) {
+        doc.moveDown();
+        doc.fontSize(16).text('Comentários de humor');
+        notes.forEach((entry) => doc.fontSize(10).text(`${entry.date}: ${entry.note}`));
+      }
+    }
     doc.moveDown();
     doc.fontSize(10).fillColor('#666666').text('Dados sensíveis devem ser armazenados e compartilhados com cuidado, conforme LGPD.');
     doc.end();

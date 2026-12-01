@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Bell, CheckSquare, ChevronRight, Download, Flame, LogOut, Shield, Star, Wind } from 'lucide-react-native';
-import { API_BASE_URL } from '../config';
+import { Accessibility, Bell, BookOpen, CheckSquare, ChevronRight, Download, Flame, LogOut, RotateCcw, Star, Wind } from 'lucide-react-native';
+import { TermsModal } from '../components/TermsModal';
 import { Card, Logo, ScreenScroll, StatBox, touchFeedback } from '../components/ui';
 import { useApp } from '../context/AppContext';
 import { colors, fonts, radii } from '../theme';
 
 export function ProfileScreen() {
-  const { user, logout, tasks, moodEntries, achievements } = useApp();
+  const { user, logout, tasks, moodEntries, achievements, updatePreferences, downloadExport } = useApp();
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
   const level = Math.floor(user.points / 500) + 1;
   const completedTasks = tasks.filter((task) => task.completed).length;
   const unlocked = achievements.filter((achievement) => achievement.unlocked).length;
@@ -20,11 +21,14 @@ export function ProfileScreen() {
     router.replace('/login');
   };
 
-  const openExport = (path: string) => {
-    const url = `${API_BASE_URL}${path}`;
-    Linking.openURL(url).catch(() => {
-      Alert.alert('Exportação', `Quando o backend estiver rodando, acesse: ${url}`);
-    });
+  const openExport = async (path: string) => {
+    const result = await downloadExport(path);
+    if (!result.ok) Alert.alert('Exportação', result.message);
+  };
+
+  const savePreference = async (preferences: Parameters<typeof updatePreferences>[0]) => {
+    const result = await updatePreferences(preferences);
+    if (!result.ok) Alert.alert('Preferências', result.message);
   };
 
   return (
@@ -84,10 +88,57 @@ export function ProfileScreen() {
       </Card>
 
       <Card style={{ padding: 0, overflow: 'hidden' }}>
-        <SettingRow icon={<Bell size={18} color={colors.primaryStrong} />} label="Notificações" desc="Lembretes diários" bg={colors.lavender} />
-        <SettingRow icon={<Shield size={18} color={colors.infoStrong} />} label="Privacidade e Dados" desc="Conforme a LGPD" bg={colors.blueSoft} />
-        <SettingRow icon={<Download size={18} color={colors.success} />} label="Exportar Humor CSV" desc="Endpoint /exports/mood.csv" bg={colors.greenSoft} onPress={() => openExport('/exports/mood.csv')} />
-        <SettingRow icon={<Download size={18} color={colors.success} />} label="Relatório PDF" desc="Endpoint /exports/user-report.pdf" bg={colors.greenSoft} onPress={() => openExport('/exports/user-report.pdf')} />
+        <SettingRow icon={<Bell size={18} color={colors.primaryStrong} />} label="Notificações" desc="Lembretes sem alertas intrusivos" bg={colors.lavender} />
+        <SettingRow icon={<BookOpen size={18} color={colors.infoStrong} />} label="Termos de Serviço" desc="Privacidade, LGPD e uso responsável" bg={colors.blueSoft} onPress={() => setShowTerms(true)} />
+        <SettingRow icon={<RotateCcw size={18} color={colors.success} />} label="Rever tutorial" desc="Abrir novamente o guia da planta Serena" bg={colors.greenSoft} onPress={() => savePreference({ tutorialCompleted: false })} />
+        <SettingRow icon={<Download size={18} color={colors.success} />} label="Exportar Humor CSV" desc="Baixar registros autorizados" bg={colors.greenSoft} onPress={() => openExport('/exports/mood.csv')} />
+        <SettingRow icon={<Download size={18} color={colors.success} />} label="Relatório PDF" desc="Baixar resumo pessoal" bg={colors.greenSoft} onPress={() => openExport('/exports/user-report.pdf')} />
+      </Card>
+
+      <Card>
+        <View style={styles.settingsHeader}>
+          <Accessibility size={19} color={colors.brandStrong} />
+          <Text style={styles.cardTitle}>Privacidade e acessibilidade</Text>
+        </View>
+        <SettingToggle
+          label="Comentários nos relatórios"
+          desc="Incluir notas de humor nos arquivos exportados"
+          value={user.includeMoodNotesInReports}
+          onChange={(value) => savePreference({ includeMoodNotesInReports: value })}
+        />
+        <SettingToggle
+          label="Alto contraste"
+          desc="Aumentar a separação visual dos elementos"
+          value={user.highContrast}
+          onChange={(value) => savePreference({ highContrast: value })}
+        />
+        <SettingToggle
+          label="Texto ampliado"
+          desc="Aumentar textos para leitura confortável"
+          value={user.largeText}
+          onChange={(value) => savePreference({ largeText: value })}
+        />
+        <Text style={styles.visionLabel}>Modo de visão de cores</Text>
+        <View style={styles.visionOptions}>
+          {([
+            ['default', 'Padrão'],
+            ['deuteranopia', 'Verde'],
+            ['protanopia', 'Vermelho'],
+            ['tritanopia', 'Azul'],
+          ] as const).map(([value, label]) => (
+            <Pressable
+              key={value}
+              onPress={() => savePreference({ colorVisionMode: value })}
+              style={({ pressed }) => [
+                styles.visionOption,
+                user.colorVisionMode === value && styles.visionOptionSelected,
+                touchFeedback(pressed),
+              ]}
+            >
+              <Text style={[styles.visionText, user.colorVisionMode === value && styles.visionTextSelected]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
       </Card>
 
       {!confirmLogout ? (
@@ -110,6 +161,7 @@ export function ProfileScreen() {
       )}
 
       <Text style={styles.footer}>Serena v1.0 - Em conformidade com a LGPD</Text>
+      <TermsModal visible={showTerms} onClose={() => setShowTerms(false)} />
     </ScreenScroll>
   );
 }
@@ -136,6 +188,34 @@ function SettingRow({
       </View>
       <ChevronRight size={16} color={colors.muted} />
     </Pressable>
+  );
+}
+
+function SettingToggle({
+  label,
+  desc,
+  value,
+  onChange,
+}: {
+  label: string;
+  desc: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <View style={styles.toggleRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.settingLabel}>{label}</Text>
+        <Text style={styles.settingDesc}>{desc}</Text>
+      </View>
+      <Switch
+        accessibilityLabel={label}
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ false: colors.surfaceMuted, true: colors.primary }}
+        thumbColor={value ? colors.brandInk : colors.softMuted}
+      />
+    </View>
   );
 }
 
@@ -271,6 +351,52 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontFamily: fonts.body,
     fontSize: 11,
+  },
+  settingsHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 6,
+  },
+  toggleRow: {
+    alignItems: 'center',
+    borderBottomColor: colors.surfaceMuted,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    gap: 12,
+    paddingVertical: 12,
+  },
+  visionLabel: {
+    color: colors.ink,
+    fontFamily: fonts.heading,
+    fontSize: 14,
+    marginTop: 12,
+  },
+  visionOptions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
+  },
+  visionOption: {
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.border,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  visionOptionSelected: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primaryStrong,
+  },
+  visionText: {
+    color: colors.muted,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 11,
+  },
+  visionTextSelected: {
+    color: colors.onAccent,
   },
   logoutButton: {
     alignItems: 'center',

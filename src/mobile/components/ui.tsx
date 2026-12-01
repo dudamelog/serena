@@ -100,6 +100,9 @@ export function GradientButton({
 }) {
   return (
     <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled) }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [touchFeedback(pressed, disabled), disabled && styles.disabled, style]}
@@ -125,7 +128,7 @@ export function SectionTitle({
     <View style={styles.sectionTitleRow}>
       <Text style={styles.sectionTitle}>{title}</Text>
       {action && onAction && (
-        <Pressable onPress={onAction} style={({ pressed }) => [styles.sectionAction, touchFeedback(pressed)]}>
+        <Pressable accessibilityLabel={action} accessibilityRole="button" onPress={onAction} style={({ pressed }) => [styles.sectionAction, touchFeedback(pressed)]}>
           <Text style={styles.sectionActionText}>{action}</Text>
           <ChevronRight size={14} color={colors.primaryStrong} />
         </Pressable>
@@ -144,11 +147,14 @@ export function SegmentedControl<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <View style={styles.segmented}>
+    <View accessibilityRole="tablist" style={styles.segmented}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
           <Pressable
+            accessibilityLabel={option.label}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
             key={option.value}
             onPress={() => onChange(option.value)}
             style={({ pressed }) => [styles.segment, selected && styles.segmentSelected, touchFeedback(pressed)]}
@@ -208,6 +214,9 @@ export function Chip({
 }) {
   return (
     <Pressable
+      accessibilityLabel={label}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityState={onPress ? { selected: Boolean(selected) } : undefined}
       disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [styles.chip, selected ? { backgroundColor: colors.primary } : undefined, onPress && touchFeedback(pressed)]}

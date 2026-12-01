@@ -23,7 +23,7 @@ const positiveMessages = [
 const motivations = ['Autocuidado', 'Compromisso comigo', 'Estava no ritmo', 'Queria me sentir bem', 'Consegui agora'];
 
 export function TasksScreen() {
-  const { user, tasks, achievements, addTask, completeTask, deleteTask } = useApp();
+  const { user, tasks, achievements, addTask, completeTask, deleteTask, purchasePlantItem } = useApp();
   const [tab, setTab] = useState<Tab>('pendentes');
   const [showAdd, setShowAdd] = useState(false);
   const [completion, setCompletion] = useState<{ title: string; points: number; message: string } | null>(null);
@@ -32,6 +32,8 @@ export function TasksScreen() {
   const [newDesc, setNewDesc] = useState('');
   const [newDifficulty, setNewDifficulty] = useState<'easy' | 'medium' | 'hard'>('easy');
   const [newCategory, setNewCategory] = useState('outro');
+  const [statusMessage, setStatusMessage] = useState('');
+  const [buying, setBuying] = useState('');
 
   const pending = tasks.filter((task) => !task.completed);
   const completed = tasks.filter((task) => task.completed);
@@ -43,33 +45,49 @@ export function TasksScreen() {
     return completed.filter((task) => task.completedAt && new Date(task.completedAt) >= weekAgo).length;
   }, [completed]);
 
-  const addNewTask = () => {
+  const addNewTask = async () => {
     if (!newTitle.trim()) return;
     const difficulty = difficulties.find((item) => item.value === newDifficulty)!;
-    addTask({
+    const result = await addTask({
       title: newTitle.trim(),
       description: newDesc.trim() || undefined,
       difficulty: newDifficulty,
       points: difficulty.points,
       category: newCategory,
     });
+    if (!result.ok) {
+      setStatusMessage(result.message || 'Não foi possível criar a tarefa.');
+      return;
+    }
     setNewTitle('');
     setNewDesc('');
     setNewDifficulty('easy');
     setNewCategory('outro');
     setShowAdd(false);
+    setStatusMessage('Tarefa criada.');
   };
 
-  const finishTask = (id: string) => {
+  const finishTask = async (id: string) => {
     const task = tasks.find((item) => item.id === id);
     if (!task || task.completed) return;
-    completeTask(id);
+    const result = await completeTask(id);
+    if (!result.ok) {
+      setStatusMessage(result.message || 'Não foi possível concluir a tarefa.');
+      return;
+    }
     setCompletion({
       title: task.title,
       points: task.points,
       message: positiveMessages[Math.floor(Math.random() * positiveMessages.length)],
     });
     setMotivation(null);
+  };
+
+  const buyForPlant = async (item: 'water' | 'fertilizer' | 'bloom' | 'sticker') => {
+    setBuying(item);
+    const result = await purchasePlantItem(item);
+    setBuying('');
+    setStatusMessage(result.message || (result.ok ? 'Troca concluída.' : 'Não foi possível concluir a troca.'));
   };
 
   return (
@@ -98,6 +116,8 @@ export function TasksScreen() {
           </View>
         )}
 
+        {statusMessage ? <Text style={styles.statusMessage}>{statusMessage}</Text> : null}
+
         <SegmentedControl
           value={tab}
           options={[
@@ -115,7 +135,10 @@ export function TasksScreen() {
               <Text style={styles.addText}>Adicionar nova tarefa</Text>
             </Pressable>
             {pending.length ? pending.map((task) => (
-              <TaskCard key={task.id} task={task} onComplete={finishTask} onDelete={deleteTask} />
+              <TaskCard key={task.id} task={task} onComplete={finishTask} onDelete={async (id) => {
+                const result = await deleteTask(id);
+                if (!result.ok) setStatusMessage(result.message || 'Não foi possível excluir a tarefa.');
+              }} />
             )) : (
               <EmptyState icon="✅" title="Tudo em dia" body="Adicione novas tarefas para continuar ganhando pontos." />
             )}
@@ -131,7 +154,10 @@ export function TasksScreen() {
               </Text>
             </View>
             {completed.length ? completed.map((task) => (
-              <TaskCard key={task.id} task={task} onComplete={finishTask} onDelete={deleteTask} />
+              <TaskCard key={task.id} task={task} onComplete={finishTask} onDelete={async (id) => {
+                const result = await deleteTask(id);
+                if (!result.ok) setStatusMessage(result.message || 'Não foi possível excluir a tarefa.');
+              }} />
             )) : (
               <EmptyState icon="📋" title="Nenhuma concluída ainda" />
             )}
@@ -140,6 +166,16 @@ export function TasksScreen() {
 
         {tab === 'conquistas' && (
           <View style={styles.stack}>
+            <PlantCompanion
+              growth={user.plantGrowth}
+              bloomed={user.plantBloomed}
+              water={user.plantWater}
+              fertilizer={user.plantFertilizer}
+              stickers={user.plantStickers}
+              points={user.points}
+              buying={buying}
+              onBuy={buyForPlant}
+            />
             <Text style={styles.achievementCount}>
               {achievements.filter((achievement) => achievement.unlocked).length}/{achievements.length} desbloqueadas
             </Text>
@@ -211,11 +247,81 @@ export function TasksScreen() {
   );
 }
 
+function PlantCompanion({
+  growth,
+  bloomed,
+  water,
+  fertilizer,
+  stickers,
+  points,
+  buying,
+  onBuy,
+}: {
+  growth: number;
+  bloomed: boolean;
+  water: number;
+  fertilizer: number;
+  stickers: number;
+  points: number;
+  buying: string;
+  onBuy: (item: 'water' | 'fertilizer' | 'bloom' | 'sticker') => void;
+}) {
+  const mascot = bloomed ? '🌸' : growth >= 60 ? '🌿' : growth >= 25 ? '🪴' : '🌱';
+  const items = [
+    { id: 'water' as const, label: 'Água', emoji: '💧', cost: 25 },
+    { id: 'fertilizer' as const, label: 'Adubo', emoji: '🫘', cost: 50 },
+    { id: 'bloom' as const, label: 'Florescer', emoji: '🌸', cost: 100 },
+    { id: 'sticker' as const, label: 'Adesivo', emoji: '✨', cost: 75 },
+  ];
+  return (
+    <Card style={styles.plantCard}>
+      <View style={styles.plantTop}>
+        <View style={styles.plantMascot}>
+          <Text style={styles.plantEmoji}>{mascot}</Text>
+        </View>
+        <View style={styles.plantCopy}>
+          <Text style={styles.plantTitle}>Sua planta Serena</Text>
+          <Text style={styles.plantSubtitle}>{bloomed ? 'Ela floresceu com seus cuidados.' : `${growth}% de crescimento`}</Text>
+          <View style={styles.plantTrack}>
+            <View style={[styles.plantFill, { width: `${Math.max(4, growth)}%` }]} />
+          </View>
+        </View>
+      </View>
+      <Text style={styles.plantInventory}>💧 {water}  ·  🫘 {fertilizer}  ·  ✨ {stickers}  ·  {points} pts disponíveis</Text>
+      <View style={styles.plantShop}>
+        {items.map((item) => (
+          <Pressable
+            accessibilityLabel={`Trocar ${item.cost} pontos por ${item.label}`}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: buying !== '' }}
+            key={item.id}
+            disabled={buying !== ''}
+            onPress={() => onBuy(item.id)}
+            style={({ pressed }) => [styles.plantItem, touchFeedback(pressed, buying !== '')]}
+          >
+            <Text style={styles.plantItemEmoji}>{item.emoji}</Text>
+            <Text style={styles.plantItemLabel}>{item.label}</Text>
+            <Text style={styles.plantItemCost}>{buying === item.id ? '...' : `${item.cost} pts`}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
 function TaskCard({ task, onComplete, onDelete }: { task: Task; onComplete: (id: string) => void; onDelete: (id: string) => void }) {
   const difficulty = difficulties.find((item) => item.value === task.difficulty)!;
   return (
     <Card style={[styles.taskCard, task.completed && styles.taskCompleted]}>
-      <Pressable onPress={() => onComplete(task.id)} disabled={task.completed} hitSlop={8} style={({ pressed }) => touchFeedback(pressed, task.completed)}>
+      <Pressable
+        accessibilityLabel={`${task.completed ? 'Tarefa concluída' : 'Concluir tarefa'}: ${task.title}`}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: task.completed, disabled: task.completed }}
+        onPress={() => onComplete(task.id)}
+        disabled={task.completed}
+        hitSlop={8}
+        style={({ pressed }) => touchFeedback(pressed, task.completed)}
+      >
         {task.completed
           ? <CheckCircle2 size={25} color={colors.success} />
           : <Circle size={25} color={colors.primaryStrong} />}
@@ -229,7 +335,12 @@ function TaskCard({ task, onComplete, onDelete }: { task: Task; onComplete: (id:
           {task.completed && <Text style={styles.doneText}>Concluída</Text>}
         </View>
       </View>
-      <Pressable onPress={() => onDelete(task.id)} style={({ pressed }) => [styles.deleteButton, touchFeedback(pressed)]}>
+      <Pressable
+        accessibilityLabel={`Excluir tarefa: ${task.title}`}
+        accessibilityRole="button"
+        onPress={() => onDelete(task.id)}
+        style={({ pressed }) => [styles.deleteButton, touchFeedback(pressed)]}
+      >
         <Trash2 size={15} color={colors.danger} />
       </Pressable>
     </Card>
@@ -624,5 +735,93 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
     justifyContent: 'center',
+  },
+  statusMessage: {
+    backgroundColor: colors.brandSoft,
+    borderRadius: radii.md,
+    color: colors.brandInk,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 12,
+    padding: 10,
+    textAlign: 'center',
+  },
+  plantCard: {
+    gap: 14,
+  },
+  plantTop: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 14,
+  },
+  plantMascot: {
+    alignItems: 'center',
+    backgroundColor: colors.greenSoft,
+    borderColor: colors.success,
+    borderRadius: 34,
+    borderWidth: 1,
+    height: 68,
+    justifyContent: 'center',
+    width: 68,
+  },
+  plantEmoji: {
+    fontSize: 38,
+  },
+  plantCopy: {
+    flex: 1,
+    gap: 5,
+  },
+  plantTitle: {
+    color: colors.ink,
+    fontFamily: fonts.headingBold,
+    fontSize: 18,
+  },
+  plantSubtitle: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 11,
+  },
+  plantTrack: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radii.pill,
+    height: 8,
+    overflow: 'hidden',
+  },
+  plantFill: {
+    backgroundColor: colors.success,
+    borderRadius: radii.pill,
+    height: '100%',
+  },
+  plantInventory: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 11,
+  },
+  plantShop: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  plantItem: {
+    alignItems: 'center',
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    flexBasis: '47%',
+    flexGrow: 1,
+    padding: 10,
+  },
+  plantItemEmoji: {
+    fontSize: 20,
+  },
+  plantItemLabel: {
+    color: colors.ink,
+    fontFamily: fonts.heading,
+    fontSize: 13,
+  },
+  plantItemCost: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 10,
   },
 });

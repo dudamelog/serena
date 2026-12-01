@@ -73,12 +73,63 @@ Os preenchimentos oficiais dos SVGs foram preservados: `#81A0FB` identifica a ma
 
 - **Prioridade 2 — ativos oficiais:** `src/mobile/components/SerenaLogo.tsx` renderiza a assinatura e o símbolo sem distorção; login, carregamento, header, perfil, splash e ícones apontam para a variante apropriada.
 - **Prioridade 3 — fundamentos:** `src/mobile/theme.ts` centraliza a paleta, os gradientes, IBM Plex Sans Condensed para títulos, Sora para corpo e os pares de cor acessíveis.
-- **Prioridades 4 e 5 — componentes e telas:** os componentes compartilhados, as seis áreas da navegação, autenticação e estados interativos usam exclusivamente os tokens centralizados.
-- **Prioridade 6 — validação:** o TypeScript compila sem erros, a exportação web conclui e login, dashboard e perfil foram inspecionados na interface real em larguras desktop e mobile, sem erros de página ou console.
+- **Prioridade 4 — componentes e telas:** os componentes compartilhados, as seis áreas da navegação, autenticação e estados interativos usam exclusivamente os tokens centralizados.
+- **Prioridade 5 — validação:** o TypeScript compila sem erros, a exportação web conclui e login, dashboard e perfil foram inspecionados na interface real em larguras desktop e mobile, sem erros de página ou console.
 
 Nos pares de texto e interface auditados, o menor contraste é `4,51:1` (`softMuted` sobre o fundo da aplicação). Texto escuro sobre os acentos oficiais varia de `6,79:1` a `9,86:1`; texto claro sobre estados escuros varia de `4,84:1` a `5,35:1`.
 
-## Fora das prioridades deste plano
+## Matriz de requisitos implementados
+
+Esta matriz registra a solicitação posterior de implementar também os requisitos funcionais e não funcionais. Ela não altera a regra da ata como fonte de prioridade para a **identidade visual**.
+
+### Requisitos funcionais
+
+| ID | Fonte | Implementação e evidência |
+|---|---|---|
+| RF01 | Projeto Front-End Avançado | E-mail, senha, confirmação de e-mail e 2FA em `server/src/index.ts`, `LoginScreen.tsx` e `AppContext.tsx`; login com código verificado na aplicação. |
+| RF02 | Projeto Front-End Avançado | Solicitação por e-mail e token descartável em `/auth/forgot-password` e `/auth/reset-password`; fluxo verificado pela API. |
+| RF03 | Projeto Front-End Avançado | CRUD autenticado de humor e tarefas no backend, `api.ts`, `MoodScreen.tsx` e `TasksScreen.tsx`; criação, atualização e exclusão verificadas. |
+| RF04 | Projeto Front-End Avançado | CSV de humor/tarefas e relatório PDF autenticados; CSV baixado pela interface e PDF validado pela API. |
+| RF05 | Projeto Front-End Avançado | Dashboard obtém dados em paralelo com `Promise.all`, e `/reports/dashboard` calcula métricas sem bloquear a interface. |
+| RF06 | Projeto Front-End Avançado | Registro diário com cinco ícones, nota opcional e persistência no backend; registro validado na interface. |
+| RF07 | Projeto Front-End Avançado | Histórico, média e relatório mensal em `MoodScreen.tsx` e `/reports/mood-monthly`; resposta validada. |
+| RF08 | Projeto Front-End Avançado | Criação, conclusão e exclusão de tarefas persistidas; criação validada na interface e ciclo completo validado pela API. |
+| RF09 | Projeto Front-End Avançado | Pontos por tarefa e loja virtual da planta; troca por água reduziu os pontos e aumentou o crescimento na interface. |
+| RF10 | Projeto Front-End Avançado | `CrisisScreen.tsx` mantém contatos 188/192/193 e protocolos passo a passo disponíveis localmente. |
+| RF11 | Projeto Front-End Avançado | Cronômetro animado, três técnicas e persistência de sessões em `WellbeingScreen.tsx`; contagem regressiva e API verificadas. |
+| RF12 | Novos Requisitos | Tutorial inicial em quatro etapas, persistido por usuário e reaberto pelo perfil; fluxo completo verificado. |
+| RF13 | Novos Requisitos | Planta Serena, água, adubo, florescimento e adesivos em `TasksScreen.tsx` e `/rewards/plant/purchase`. |
+| RF14 | Novos Requisitos | Preferência explícita controla a presença de notas nos relatórios CSV, PDF e mensal; alternância verificada. |
+| RF15 | Novos Requisitos | Mensagem motivacional e pergunta reflexiva variam com cada nível de humor em `MoodScreen.tsx`. |
+| RF16 | Novos Requisitos | Três faixas instrumentais com reprodução controlada na aba Zen; requer conexão para acessar os arquivos externos. |
+
+### Requisitos não funcionais
+
+| ID | Fonte | Implementação e evidência |
+|---|---|---|
+| RNF01 | Projeto Front-End Avançado | Notas de humor usam AES-256-GCM em repouso; inspeção do banco confirmou que a nota não fica em texto simples. |
+| RNF02 | Projeto Front-End Avançado | Componentes responsivos e navegação adaptativa; largura de 390 px validada sem rolagem horizontal. |
+| RNF03 | Projeto Front-End Avançado | `/health/ready` verifica API e banco para monitoramento. O SLA de 99% depende da infraestrutura de produção. |
+| RNF04 | Projeto Front-End Avançado | Hierarquia direta, alertas não intrusivos, rótulos, papéis e estados acessíveis nos controles compartilhados e fluxos principais. |
+| RNF05 | Projeto Front-End Avançado | Protocolos e telefones de crise são conteúdo local e não aguardam resposta da API. |
+| RNF06 | Novos Requisitos | Layout web/mobile validado em 1365 px e 390 px, inclusive com alto contraste e texto ampliado ativos. |
+| RNF07 | Novos Requisitos | JWT, bcrypt, 2FA, autorização por proprietário, rate limit de autenticação, CORS de produção, criptografia e consentimento LGPD. |
+| RNF08 | Novos Requisitos | Alto contraste, texto ampliado e modos para deuteranopia, protanopia e tritanopia persistidos no perfil e aplicados ao app. |
+| RNF09 | Novos Requisitos | A planta Serena apresenta e contextualiza as quatro etapas do tutorial. |
+| RNF10 | Novos Requisitos | Termos acessíveis no cadastro e perfil; criação de conta exige consentimento registrado. |
+
+### Verificação executada
+
+- `npm run typecheck`;
+- `npm run build` em `server/`;
+- `prisma migrate deploy`, geração do cliente e seed;
+- exportação web de produção;
+- saúde da API e banco em `/health/ready`;
+- autenticação, redefinição de senha, CRUD, relatórios, exportações e sessão de respiração pela API;
+- login, 2FA, tutorial, humor, tarefas, planta, Zen, SOS, termos, privacidade e acessibilidade no navegador real;
+- viewport mobile de 390 × 844 sem largura excedente.
+
+## Fora das prioridades visuais originais
 
 - RF12–RF16 e RNF06–RNF10 do documento “Modelo de Especificação de Novos Requisitos”.
 - Itens existentes somente no documento “Projeto Tecnologias para Front-End Avançado”.

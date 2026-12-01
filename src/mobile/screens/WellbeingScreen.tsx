@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Check, Pause, Play, RotateCcw, Sparkles, Wind } from 'lucide-react-native';
 import { Card, Chip, ScreenScroll, touchFeedback } from '../components/ui';
 import { useApp } from '../context/AppContext';
@@ -69,6 +69,12 @@ const mindfulnessTips = [
   { emoji: '☀️', title: 'Visualização Segura', desc: 'Imagine um lugar seguro usando visão, sons, cheiros e sensações.' },
 ];
 
+const relaxingTracks = [
+  { id: 'horizon', name: 'Horizonte calmo', description: 'Instrumental contínuo para desacelerar.', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3' },
+  { id: 'garden', name: 'Jardim sereno', description: 'Melodia leve para acompanhar a respiração.', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-9.mp3' },
+  { id: 'night', name: 'Noite tranquila', description: 'Som ambiente para encerrar o dia.', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-10.mp3' },
+];
+
 export function WellbeingScreen() {
   const { user, incrementBreathingSessions } = useApp();
   const [selectedPattern, setSelectedPattern] = useState(patterns[0]);
@@ -80,6 +86,9 @@ export function WellbeingScreen() {
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const phaseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const breathScale = useRef(new Animated.Value(1)).current;
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [activeTrack, setActiveTrack] = useState<string | null>(null);
+  const [musicMessage, setMusicMessage] = useState('');
   const haloScale = useRef(new Animated.Value(1)).current;
   const haloOpacity = useRef(new Animated.Value(0.3)).current;
   const targetCycles = 4;
@@ -182,7 +191,8 @@ export function WellbeingScreen() {
           setCountdown(selectedPattern.phases[0].duration);
           setIsRunning(false);
           setSessionDone(true);
-          incrementBreathingSessions();
+          const durationSec = selectedPattern.phases.reduce((total, item) => total + item.duration, 0) * targetCycles;
+          void incrementBreathingSessions(selectedPattern.id, durationSec);
           return;
         }
         setCycles(nextCycles);
@@ -200,6 +210,10 @@ export function WellbeingScreen() {
   useEffect(() => {
     if (sessionDone) animateToNeutral();
   }, [sessionDone]);
+
+  useEffect(() => () => {
+    audioRef.current?.pause();
+  }, []);
 
   const reset = () => {
     stopTimers();
@@ -226,6 +240,32 @@ export function WellbeingScreen() {
     setCycles(0);
     setSessionDone(false);
     animateToNeutral();
+  };
+
+  const toggleTrack = async (track: typeof relaxingTracks[number]) => {
+    setMusicMessage('');
+    if (Platform.OS !== 'web') {
+      await Linking.openURL(track.url);
+      return;
+    }
+    if (activeTrack === track.id) {
+      audioRef.current?.pause();
+      audioRef.current = null;
+      setActiveTrack(null);
+      return;
+    }
+    audioRef.current?.pause();
+    const audio = new Audio(track.url);
+    audio.loop = true;
+    audio.volume = 0.35;
+    try {
+      await audio.play();
+      audioRef.current = audio;
+      setActiveTrack(track.id);
+    } catch {
+      setActiveTrack(null);
+      setMusicMessage('Não foi possível iniciar a faixa. Verifique sua conexão.');
+    }
   };
 
   return (
@@ -328,6 +368,35 @@ export function WellbeingScreen() {
       </View>
 
       <View style={styles.sectionTitleRow}>
+        <Text style={styles.musicEmoji}>🎧</Text>
+        <Text style={styles.sectionTitle}>Música relaxante</Text>
+      </View>
+      <Text style={styles.musicIntro}>Faixas instrumentais externas. Você controla quando o som começa e termina.</Text>
+      <View style={styles.musicList}>
+        {relaxingTracks.map((track) => {
+          const isActive = activeTrack === track.id;
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${isActive ? 'Pausar' : 'Tocar'} ${track.name}`}
+              key={track.id}
+              onPress={() => void toggleTrack(track)}
+              style={({ pressed }) => [styles.musicCard, isActive && styles.musicCardActive, touchFeedback(pressed)]}
+            >
+              <View style={styles.musicCopy}>
+                <Text style={styles.musicName}>{track.name}</Text>
+                <Text style={styles.musicDescription}>{track.description}</Text>
+              </View>
+              <View style={[styles.musicAction, isActive && styles.musicActionActive]}>
+                {isActive ? <Pause size={17} color={colors.onDanger} /> : <Play size={17} color={colors.primaryStrong} />}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+      {!!musicMessage && <Text accessibilityLiveRegion="polite" style={styles.musicError}>{musicMessage}</Text>}
+
+      <View style={styles.sectionTitleRow}>
         <Sparkles size={16} color={colors.primaryStrong} />
         <Text style={styles.sectionTitle}>Práticas de Mindfulness</Text>
       </View>
@@ -352,6 +421,64 @@ function MindfulnessTip({ tip }: { tip: { emoji: string; title: string; desc: st
 }
 
 const styles = StyleSheet.create({
+  musicEmoji: {
+    fontSize: 16,
+  },
+  musicIntro: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: -8,
+  },
+  musicList: {
+    gap: 8,
+  },
+  musicCard: {
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderColor: colors.glassBorder,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 12,
+    padding: 14,
+    ...shadows.glass,
+  },
+  musicCardActive: {
+    borderColor: colors.primary,
+  },
+  musicCopy: {
+    flex: 1,
+  },
+  musicName: {
+    color: colors.ink,
+    fontFamily: fonts.heading,
+    fontSize: 14,
+  },
+  musicDescription: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 2,
+  },
+  musicAction: {
+    alignItems: 'center',
+    backgroundColor: colors.lavender,
+    borderRadius: radii.pill,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
+  },
+  musicActionActive: {
+    backgroundColor: colors.primary,
+  },
+  musicError: {
+    color: colors.danger,
+    fontFamily: fonts.body,
+    fontSize: 12,
+  },
   headerRow: {
     alignItems: 'center',
     flexDirection: 'row',

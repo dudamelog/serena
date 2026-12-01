@@ -3,18 +3,20 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Redirect, Tabs } from 'expo-router';
 import { AlertTriangle, CheckSquare, Heart, Home, Smile, User } from 'lucide-react-native';
 import { AppHeader, LoadingScreen } from '../../src/mobile/components/ui';
+import { TutorialOverlay } from '../../src/mobile/components/TutorialOverlay';
 import { useApp } from '../../src/mobile/context/AppContext';
 import { colors, fonts, shadows } from '../../src/mobile/theme';
 
 export default function TabsLayout() {
-  const { isHydrated, isLoggedIn, user } = useApp();
+  const { isHydrated, isLoggedIn, user, updatePreferences } = useApp();
   const initials = user.name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase();
 
   if (!isHydrated) return <LoadingScreen />;
   if (!isLoggedIn) return <Redirect href="/login" />;
 
   return (
-    <Tabs
+    <>
+      <Tabs
       screenOptions={({ route }) => ({
         header: ({ options }) => <AppHeader title={(options.title as string) || route.name} initials={initials} />,
         tabBarActiveTintColor: route.name === 'crise' ? colors.danger : colors.brandStrong,
@@ -23,7 +25,7 @@ export default function TabsLayout() {
         tabBarStyle: styles.tabBar,
         tabBarItemStyle: styles.tabItem,
       })}
-    >
+      >
       <Tabs.Screen
         name="index"
         options={{
@@ -77,7 +79,12 @@ export default function TabsLayout() {
           tabBarIcon: ({ color }) => <User size={21} color={color} />,
         }}
       />
-    </Tabs>
+      </Tabs>
+      <TutorialOverlay
+        visible={!user.tutorialCompleted}
+        onComplete={() => updatePreferences({ tutorialCompleted: true }).then(() => undefined)}
+      />
+    </>
   );
 }
 

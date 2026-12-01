@@ -1,6 +1,26 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { readJson, removeKey, writeJson } from '../storage';
-import { ApiError, loginUser, registerUser, resendVerificationCode, verifyEmail, verifyLoginCode } from '../services/api';
+import {
+  ApiError,
+  buyPlantItem,
+  createTask,
+  downloadAuthorizedExport,
+  editMood,
+  fetchAppData,
+  finishTask,
+  forgotPassword as requestPasswordResetApi,
+  loginUser,
+  recordBreathingSession,
+  registerUser,
+  removeMood,
+  removeTask,
+  resendVerificationCode,
+  resetPassword as submitPasswordReset,
+  saveMood,
+  savePreferences,
+  verifyEmail,
+  verifyLoginCode,
+} from '../services/api';
 import { colors } from '../theme';
 
 export interface MoodEntry {
@@ -32,13 +52,27 @@ export interface Achievement {
   color: string;
 }
 
+export type ColorVisionMode = 'default' | 'deuteranopia' | 'protanopia' | 'tritanopia';
+
 export interface User {
+  id?: string;
   name: string;
   email: string;
   points: number;
   streak: number;
   breathingSessions: number;
   emailVerified: boolean;
+  includeMoodNotesInReports: boolean;
+  tutorialCompleted: boolean;
+  highContrast: boolean;
+  colorVisionMode: ColorVisionMode;
+  largeText: boolean;
+  termsAccepted: boolean;
+  plantWater: number;
+  plantFertilizer: number;
+  plantStickers: number;
+  plantGrowth: number;
+  plantBloomed: boolean;
 }
 
 type AuthPurpose = 'login' | 'register' | 'new-device';
@@ -53,6 +87,7 @@ interface PendingAuth {
 interface AuthResult {
   ok: boolean;
   message?: string;
+  resetToken?: string;
 }
 
 interface AppContextType {
@@ -66,14 +101,20 @@ interface AppContextType {
   requestAuthCode: (payload: PendingAuth & { password: string }) => Promise<AuthResult>;
   resendAuthCode: () => Promise<AuthResult>;
   verifyAuthCode: (code: string) => Promise<AuthResult>;
+  requestPasswordReset: (email: string) => Promise<AuthResult>;
+  resetPassword: (resetToken: string, password: string) => Promise<AuthResult>;
   logout: () => Promise<void>;
-  addMoodEntry: (entry: Omit<MoodEntry, 'id'>) => void;
-  updateMoodEntry: (id: string, updates: Partial<MoodEntry>) => void;
-  deleteMoodEntry: (id: string) => void;
-  addTask: (task: Omit<Task, 'id' | 'completed' | 'createdAt'>) => void;
-  completeTask: (id: string) => void;
-  deleteTask: (id: string) => void;
-  incrementBreathingSessions: () => void;
+  addMoodEntry: (entry: Omit<MoodEntry, 'id'>) => Promise<AuthResult>;
+  updateMoodEntry: (id: string, updates: Partial<MoodEntry>) => Promise<AuthResult>;
+  deleteMoodEntry: (id: string) => Promise<AuthResult>;
+  addTask: (task: Omit<Task, 'id' | 'completed' | 'createdAt'>) => Promise<AuthResult>;
+  completeTask: (id: string) => Promise<AuthResult>;
+  deleteTask: (id: string) => Promise<AuthResult>;
+  incrementBreathingSessions: (pattern: string, durationSec: number) => Promise<AuthResult>;
+  updatePreferences: (preferences: Partial<Pick<User,
+    'includeMoodNotesInReports' | 'tutorialCompleted' | 'highContrast' | 'colorVisionMode' | 'largeText'>>) => Promise<AuthResult>;
+  purchasePlantItem: (item: 'water' | 'fertilizer' | 'bloom' | 'sticker') => Promise<AuthResult>;
+  downloadExport: (path: string) => Promise<AuthResult>;
 }
 
 const STORAGE_PREFIX = 'serena_mobile_';
@@ -89,10 +130,21 @@ const daysAgo = (n: number) => {
 const defaultUser: User = {
   name: 'Visitante',
   email: '',
-  points: 385,
-  streak: 7,
-  breathingSessions: 3,
+  points: 0,
+  streak: 0,
+  breathingSessions: 0,
   emailVerified: false,
+  includeMoodNotesInReports: false,
+  tutorialCompleted: false,
+  highContrast: false,
+  colorVisionMode: 'default',
+  largeText: false,
+  termsAccepted: false,
+  plantWater: 0,
+  plantFertilizer: 0,
+  plantStickers: 0,
+  plantGrowth: 0,
+  plantBloomed: false,
 };
 
 const achievementsTemplate: Achievement[] = [
@@ -104,22 +156,9 @@ const achievementsTemplate: Achievement[] = [
   { id: 'a6', title: 'Mestre do Foco', description: 'Acumule 2500 pontos', icon: '🏆', unlocked: false, pointsRequired: 2500, color: colors.brand },
 ];
 
-const defaultMoodEntries: MoodEntry[] = [
-  { id: 'm1', date: daysAgo(6), mood: 3, note: 'Dia tranquilo, consegui me concentrar.' },
-  { id: 'm2', date: daysAgo(5), mood: 4, note: 'Produtiva hoje.' },
-  { id: 'm3', date: daysAgo(4), mood: 2, note: 'Cansada e ansiosa.' },
-  { id: 'm4', date: daysAgo(3), mood: 3, note: 'Equilibrada.' },
-  { id: 'm5', date: daysAgo(2), mood: 5, note: 'Excelente. Completei todos os objetivos.' },
-  { id: 'm6', date: daysAgo(1), mood: 4, note: 'Respiração ajudou bastante.' },
-];
+const defaultMoodEntries: MoodEntry[] = [];
 
-const defaultTasks: Task[] = [
-  { id: 't1', title: 'Tomar medicação', description: 'Lembrar no café da manhã', points: 10, difficulty: 'easy', completed: true, completedAt: daysAgo(1), category: 'saúde', createdAt: daysAgo(1) },
-  { id: 't2', title: 'Exercício de respiração', description: '10 minutos de respiração guiada', points: 25, difficulty: 'medium', completed: true, completedAt: daysAgo(1), category: 'bem-estar', createdAt: daysAgo(1) },
-  { id: 't3', title: 'Organizar mesa de trabalho', points: 10, difficulty: 'easy', completed: false, category: 'organização', createdAt: fmt(today) },
-  { id: 't4', title: 'Responder e-mails pendentes', description: 'Separar por prioridade', points: 25, difficulty: 'medium', completed: false, category: 'trabalho', createdAt: fmt(today) },
-  { id: 't5', title: 'Caminhar 30 minutos', description: 'Ao ar livre se possível', points: 25, difficulty: 'medium', completed: false, category: 'saúde', createdAt: fmt(today) },
-];
+const defaultTasks: Task[] = [];
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
@@ -135,20 +174,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let mounted = true;
     async function hydrate() {
-      const [storedLoggedIn, storedToken, storedUser, storedMood, storedTasks] = await Promise.all([
+      const [storedLoggedIn, storedToken, storedUser] = await Promise.all([
         readJson(`${STORAGE_PREFIX}logged_in`, false),
         readJson(`${STORAGE_PREFIX}token`, ''),
         readJson(`${STORAGE_PREFIX}user`, defaultUser),
-        readJson(`${STORAGE_PREFIX}mood`, defaultMoodEntries),
-        readJson(`${STORAGE_PREFIX}tasks`, defaultTasks),
       ]);
       if (!mounted) return;
-      const hasBackendSession = storedLoggedIn && Boolean(storedToken);
-      setIsLoggedIn(hasBackendSession);
-      setToken(storedToken);
-      setUser(hasBackendSession ? storedUser : defaultUser);
-      setMoodEntries(storedMood);
-      setTasks(storedTasks);
+      let sessionIsValid = storedLoggedIn && Boolean(storedToken);
+      if (sessionIsValid) {
+        try {
+          const data = await fetchAppData(storedToken);
+          if (!mounted) return;
+          setUser(data.user);
+          setMoodEntries(data.moods);
+          setTasks(data.tasks);
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 401) {
+            sessionIsValid = false;
+            await Promise.all([
+              removeKey(`${STORAGE_PREFIX}logged_in`),
+              removeKey(`${STORAGE_PREFIX}token`),
+            ]);
+          } else {
+            setUser(storedUser);
+          }
+        }
+      }
+      if (!mounted) return;
+      setIsLoggedIn(sessionIsValid);
+      setToken(sessionIsValid ? storedToken : '');
       setIsHydrated(true);
     }
     hydrate();
@@ -169,13 +223,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (isHydrated) writeJson(`${STORAGE_PREFIX}user`, user);
   }, [isHydrated, user]);
 
-  useEffect(() => {
-    if (isHydrated) writeJson(`${STORAGE_PREFIX}mood`, moodEntries);
-  }, [isHydrated, moodEntries]);
-
-  useEffect(() => {
-    if (isHydrated) writeJson(`${STORAGE_PREFIX}tasks`, tasks);
-  }, [isHydrated, tasks]);
 
   const achievements = useMemo(
     () => achievementsTemplate.map((achievement) => ({
@@ -192,7 +239,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const email = payload.email.trim().toLowerCase();
     try {
       const response = payload.purpose === 'register'
-        ? await registerUser({ name: payload.name || '', email, password: payload.password })
+        ? await registerUser({
+          name: payload.name || '',
+          email,
+          password: payload.password,
+          acceptTerms: true,
+        })
         : await loginUser({ email, password: payload.password });
       setPendingAuth({
         email,
@@ -248,7 +300,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ? await verifyEmail({ email: pendingAuth.email, code })
         : await verifyLoginCode({ email: pendingAuth.email, code });
       setToken(response.token);
-      setUser(response.user);
+      try {
+        const data = await fetchAppData(response.token);
+        setUser(data.user);
+        setMoodEntries(data.moods);
+        setTasks(data.tasks);
+      } catch {
+        setUser(response.user);
+        setMoodEntries([]);
+        setTasks([]);
+      }
       setIsLoggedIn(true);
       setPendingAuth(null);
       return { ok: true };
@@ -260,48 +321,153 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const requestPasswordReset = async (email: string): Promise<AuthResult> => {
+    try {
+      const result = await requestPasswordResetApi(email.trim().toLowerCase());
+      return {
+        ok: true,
+        message: result.devToken
+          ? 'Ambiente local: defina uma nova senha agora.'
+          : 'Se o e-mail estiver cadastrado, enviaremos o link de redefinição.',
+        resetToken: result.devToken,
+      };
+    } catch {
+      return { ok: false, message: 'Não foi possível solicitar a redefinição.' };
+    }
+  };
+
+  const resetPassword = async (resetToken: string, password: string): Promise<AuthResult> => {
+    try {
+      await submitPasswordReset(resetToken, password);
+      return { ok: true, message: 'Senha atualizada. Entre novamente.' };
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'invalid_or_expired_token') {
+        return { ok: false, message: 'O link expirou ou já foi utilizado.' };
+      }
+      return { ok: false, message: 'Não foi possível atualizar a senha.' };
+    }
+  };
+
   const logout = async () => {
     setIsLoggedIn(false);
     setToken('');
-    await removeKey(`${STORAGE_PREFIX}logged_in`);
-    await removeKey(`${STORAGE_PREFIX}token`);
-  };
-
-  const addMoodEntry = (entry: Omit<MoodEntry, 'id'>) => {
-    const newEntry: MoodEntry = { ...entry, id: `m${Date.now()}` };
-    setMoodEntries((previous) => [...previous.filter((item) => item.date !== entry.date), newEntry]);
-  };
-
-  const updateMoodEntry = (id: string, updates: Partial<MoodEntry>) => {
-    setMoodEntries((previous) => previous.map((entry) => (entry.id === id ? { ...entry, ...updates } : entry)));
-  };
-
-  const deleteMoodEntry = (id: string) => {
-    setMoodEntries((previous) => previous.filter((entry) => entry.id !== id));
-  };
-
-  const addTask = (task: Omit<Task, 'id' | 'completed' | 'createdAt'>) => {
-    setTasks((previous) => [
-      ...previous,
-      { ...task, id: `t${Date.now()}`, completed: false, createdAt: fmt(new Date()) },
+    setUser(defaultUser);
+    setMoodEntries([]);
+    setTasks([]);
+    await Promise.all([
+      removeKey(`${STORAGE_PREFIX}logged_in`),
+      removeKey(`${STORAGE_PREFIX}token`),
+      removeKey(`${STORAGE_PREFIX}user`),
     ]);
   };
 
-  const completeTask = (id: string) => {
-    const task = tasks.find((item) => item.id === id);
-    if (!task || task.completed) return;
-    setTasks((previous) => previous.map((item) => (
-      item.id === id ? { ...item, completed: true, completedAt: fmt(new Date()) } : item
-    )));
-    setUser((current) => ({ ...current, points: current.points + task.points }));
+  const addMoodEntry = async (entry: Omit<MoodEntry, 'id'>): Promise<AuthResult> => {
+    try {
+      const response = await saveMood(token, entry);
+      setMoodEntries((previous) => [
+        ...previous.filter((item) => item.date !== response.mood.date),
+        response.mood,
+      ]);
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'Não foi possível salvar o registro de humor.' };
+    }
   };
 
-  const deleteTask = (id: string) => {
-    setTasks((previous) => previous.filter((task) => task.id !== id));
+  const updateMoodEntry = async (id: string, updates: Partial<MoodEntry>): Promise<AuthResult> => {
+    try {
+      const response = await editMood(token, id, updates);
+      setMoodEntries((previous) => previous.map((entry) => (entry.id === id ? response.mood : entry)));
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'Não foi possível atualizar o registro.' };
+    }
   };
 
-  const incrementBreathingSessions = () => {
-    setUser((current) => ({ ...current, breathingSessions: current.breathingSessions + 1 }));
+  const deleteMoodEntry = async (id: string): Promise<AuthResult> => {
+    try {
+      await removeMood(token, id);
+      setMoodEntries((previous) => previous.filter((entry) => entry.id !== id));
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'Não foi possível excluir o registro.' };
+    }
+  };
+
+  const addTask = async (task: Omit<Task, 'id' | 'completed' | 'createdAt'>): Promise<AuthResult> => {
+    try {
+      const response = await createTask(token, task);
+      setTasks((previous) => [response.task, ...previous]);
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'Não foi possível criar a tarefa.' };
+    }
+  };
+
+  const completeTask = async (id: string): Promise<AuthResult> => {
+    try {
+      const response = await finishTask(token, id);
+      setTasks((previous) => previous.map((item) => (item.id === id ? response.task : item)));
+      setUser(response.user);
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'Não foi possível concluir a tarefa.' };
+    }
+  };
+
+  const deleteTask = async (id: string): Promise<AuthResult> => {
+    try {
+      await removeTask(token, id);
+      setTasks((previous) => previous.filter((task) => task.id !== id));
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'Não foi possível excluir a tarefa.' };
+    }
+  };
+
+  const incrementBreathingSessions = async (pattern: string, durationSec: number): Promise<AuthResult> => {
+    try {
+      const response = await recordBreathingSession(token, pattern, durationSec);
+      setUser(response.user);
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'Não foi possível registrar a sessão.' };
+    }
+  };
+
+  const updatePreferences: AppContextType['updatePreferences'] = async (preferences) => {
+    try {
+      const response = await savePreferences(token, preferences);
+      setUser(response.user);
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'Não foi possível salvar as preferências.' };
+    }
+  };
+
+  const purchasePlantItem: AppContextType['purchasePlantItem'] = async (item) => {
+    try {
+      const response = await buyPlantItem(token, item);
+      setUser(response.user);
+      return { ok: true, message: `${response.cost} pontos trocados com sucesso.` };
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'insufficient_points') {
+        return { ok: false, message: 'Você ainda não tem pontos suficientes.' };
+      }
+      if (error instanceof ApiError && error.code === 'plant_not_ready') {
+        return { ok: false, message: 'Cuide da planta até 60% antes de fazê-la florescer.' };
+      }
+      return { ok: false, message: 'Não foi possível concluir a troca.' };
+    }
+  };
+
+  const downloadExport = async (path: string): Promise<AuthResult> => {
+    try {
+      await downloadAuthorizedExport(path, token);
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'Não foi possível gerar o arquivo.' };
+    }
   };
 
   return (
@@ -317,6 +483,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         requestAuthCode,
         resendAuthCode,
         verifyAuthCode,
+        requestPasswordReset,
+        resetPassword,
         logout,
         addMoodEntry,
         updateMoodEntry,
@@ -325,6 +493,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         completeTask,
         deleteTask,
         incrementBreathingSessions,
+        updatePreferences,
+        purchasePlantItem,
+        downloadExport,
       }}
     >
       {children}

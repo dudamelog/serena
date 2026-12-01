@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -10,27 +10,47 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { ArrowRight, Eye, EyeOff, Lock, Mail, Shield, User } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Logo, commonText, touchFeedback } from '../components/ui';
+import { TermsModal } from '../components/TermsModal';
 import { useApp } from '../context/AppContext';
 import { colors, fonts, gradients, radii, shadows } from '../theme';
 
-type Step = 'login' | 'register' | '2fa';
+type Step = 'login' | 'register' | '2fa' | 'forgot' | 'reset';
 
 export function LoginScreen() {
-  const { isHydrated, isLoggedIn, pendingAuth, requestAuthCode, resendAuthCode, verifyAuthCode } = useApp();
-  const [step, setStep] = useState<Step>('login');
+  const {
+    isHydrated,
+    isLoggedIn,
+    pendingAuth,
+    requestAuthCode,
+    resendAuthCode,
+    verifyAuthCode,
+    requestPasswordReset,
+    resetPassword,
+  } = useApp();
+  const params = useLocalSearchParams<{ resetToken?: string | string[] }>();
+  const resetToken = Array.isArray(params.resetToken) ? params.resetToken[0] : params.resetToken;
+  const [localResetToken, setLocalResetToken] = useState('');
+  const effectiveResetToken = resetToken || localResetToken;
+  const [step, setStep] = useState<Step>(resetToken ? 'reset' : 'login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
+
+  useEffect(() => {
+    if (resetToken) setStep('reset');
+  }, [resetToken]);
 
   if (isHydrated && isLoggedIn) return <Redirect href="/" />;
 
@@ -43,6 +63,10 @@ export function LoginScreen() {
     }
     if (password.length < (purpose === 'register' ? 6 : 4)) {
       setError(purpose === 'register' ? 'A senha deve ter no mínimo 6 caracteres.' : 'Senha muito curta.');
+      return;
+    }
+    if (purpose === 'register' && !acceptedTerms) {
+      setError('Leia e aceite os Termos de Serviço para criar a conta.');
       return;
     }
     setLoading(true);
@@ -83,6 +107,51 @@ export function LoginScreen() {
     setResending(false);
     if (result.ok) setInfo(result.message || 'Código reenviado.');
     else setError(result.message || 'Não foi possível reenviar o código.');
+  };
+
+  const sendPasswordReset = async () => {
+    setError('');
+    setInfo('');
+    if (!email.trim()) {
+      setError('Informe o e-mail cadastrado.');
+      return;
+    }
+    setLoading(true);
+    const result = await requestPasswordReset(email);
+    setLoading(false);
+    if (result.ok) {
+      setInfo(result.message || 'Confira seu e-mail.');
+      if (result.resetToken) {
+        setLocalResetToken(result.resetToken);
+        setPassword('');
+        setStep('reset');
+      }
+    }
+    else setError(result.message || 'Não foi possível enviar o link.');
+  };
+
+  const finishPasswordReset = async () => {
+    setError('');
+    setInfo('');
+    if (!effectiveResetToken) {
+      setError('Link de redefinição inválido.');
+      return;
+    }
+    if (password.length < 6) {
+      setError('A nova senha deve ter no mínimo 6 caracteres.');
+      return;
+    }
+    setLoading(true);
+    const result = await resetPassword(effectiveResetToken, password);
+    setLoading(false);
+    if (result.ok) {
+      setPassword('');
+      setStep('login');
+      setInfo(result.message || 'Senha atualizada.');
+      router.replace('/login');
+    } else {
+      setError(result.message || 'Não foi possível atualizar a senha.');
+    }
   };
 
   return (
@@ -130,6 +199,27 @@ export function LoginScreen() {
                       <Text style={styles.linkText}>Voltar</Text>
                     </Pressable>
                   </>
+                ) : step === 'forgot' ? (
+                  <>
+                    <Text style={styles.formTitle}>Recuperar senha</Text>
+                    <Text style={styles.formHint}>Enviaremos um link seguro para o e-mail cadastrado.</Text>
+                    <InputRow icon={<Mail size={18} color={colors.primaryStrong} />} value={email} onChangeText={setEmail} placeholder="seu@email.com" keyboardType="email-address" autoCapitalize="none" />
+                    {info ? <Text style={styles.infoText}>{info}</Text> : null}
+                    {error ? <Text style={commonText.error}>{error}</Text> : null}
+                    <PrimaryAction loading={loading} label="Enviar link" onPress={sendPasswordReset} />
+                    <Pressable onPress={() => setStep('login')} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed)]}>
+                      <Text style={styles.linkText}>Voltar ao login</Text>
+                    </Pressable>
+                  </>
+                ) : step === 'reset' ? (
+                  <>
+                    <Text style={styles.formTitle}>Criar nova senha</Text>
+                    <Text style={styles.formHint}>Use pelo menos seis caracteres.</Text>
+                    <PasswordInput value={password} onChangeText={setPassword} visible={showPassword} onToggle={() => setShowPassword((value) => !value)} />
+                    {info ? <Text style={styles.infoText}>{info}</Text> : null}
+                    {error ? <Text style={commonText.error}>{error}</Text> : null}
+                    <PrimaryAction loading={loading} label="Atualizar senha" onPress={finishPasswordReset} />
+                  </>
                 ) : step === 'register' ? (
                   <>
                     <Text style={styles.formTitle}>Criar conta</Text>
@@ -138,6 +228,15 @@ export function LoginScreen() {
                       <InputRow icon={<Mail size={18} color={colors.primaryStrong} />} value={email} onChangeText={setEmail} placeholder="seu@email.com" keyboardType="email-address" autoCapitalize="none" />
                       <PasswordInput value={password} onChangeText={setPassword} visible={showPassword} onToggle={() => setShowPassword((value) => !value)} />
                     </View>
+                    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acceptedTerms }} onPress={() => setAcceptedTerms((value) => !value)} style={({ pressed }) => [styles.termsRow, touchFeedback(pressed)]}>
+                      <View style={[styles.checkbox, acceptedTerms && styles.checkboxSelected]}>
+                        {acceptedTerms ? <Text style={styles.checkmark}>✓</Text> : null}
+                      </View>
+                      <Text style={styles.termsText}>Li e aceito os Termos de Serviço e Privacidade.</Text>
+                    </Pressable>
+                    <Pressable onPress={() => setShowTerms(true)} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed)]}>
+                      <Text style={styles.linkText}>Ler os termos completos</Text>
+                    </Pressable>
                     {error ? <Text style={commonText.error}>{error}</Text> : null}
                     <PrimaryAction loading={loading} label="Criar Conta" onPress={() => startAuth('register')} />
                     <Pressable onPress={() => { setError(''); setInfo(''); setStep('login'); }} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed)]}>
@@ -151,9 +250,10 @@ export function LoginScreen() {
                       <InputRow icon={<Mail size={18} color={colors.primaryStrong} />} value={email} onChangeText={setEmail} placeholder="seu@email.com" keyboardType="email-address" autoCapitalize="none" />
                       <PasswordInput value={password} onChangeText={setPassword} visible={showPassword} onToggle={() => setShowPassword((value) => !value)} />
                     </View>
-                    <Pressable style={({ pressed }) => [styles.forgotButton, touchFeedback(pressed)]}>
+                    <Pressable onPress={() => { setError(''); setInfo(''); setStep('forgot'); }} style={({ pressed }) => [styles.forgotButton, touchFeedback(pressed)]}>
                       <Text style={styles.linkText}>Esqueci minha senha</Text>
                     </Pressable>
+                    {info ? <Text style={styles.infoText}>{info}</Text> : null}
                     {error ? <Text style={commonText.error}>{error}</Text> : null}
                     <PrimaryAction loading={loading} label="Entrar" onPress={() => startAuth('login')} />
                     <Pressable onPress={() => { setError(''); setInfo(''); setStep('register'); }} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed)]}>
@@ -166,6 +266,7 @@ export function LoginScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+      <TermsModal visible={showTerms} onClose={() => setShowTerms(false)} />
     </LinearGradient>
   );
 }
@@ -368,6 +469,35 @@ const styles = StyleSheet.create({
     color: colors.primaryStrong,
     fontFamily: fonts.bodySemiBold,
     fontSize: 13,
+  },
+  termsRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 10,
+  },
+  checkbox: {
+    alignItems: 'center',
+    borderColor: colors.primaryStrong,
+    borderRadius: 6,
+    borderWidth: 2,
+    height: 22,
+    justifyContent: 'center',
+    width: 22,
+  },
+  checkboxSelected: {
+    backgroundColor: colors.primary,
+  },
+  checkmark: {
+    color: colors.onAccent,
+    fontFamily: fonts.headingBold,
+    fontSize: 14,
+  },
+  termsText: {
+    color: colors.muted,
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 18,
   },
   pressed: {
     opacity: 0.85,

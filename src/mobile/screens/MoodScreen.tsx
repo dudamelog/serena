@@ -15,6 +15,29 @@ const moods = [
   { value: 5 as const, emoji: '😄', label: 'Ótimo', color: colors.success, bg: colors.greenSoft },
 ];
 
+const moodGuidance: Record<1 | 2 | 3 | 4 | 5, { message: string; question: string }> = {
+  1: {
+    message: 'Sinto muito que esteja pesado. Reduza a meta de hoje ao próximo passo possível.',
+    question: 'O que poderia tornar os próximos dez minutos um pouco mais seguros?',
+  },
+  2: {
+    message: 'Você não precisa atravessar tudo de uma vez. Respire e escolha uma necessidade agora.',
+    question: 'Qual apoio ou limite faria diferença neste momento?',
+  },
+  3: {
+    message: 'Um dia neutro também merece atenção. Pequenos sinais ajudam a entender seu ritmo.',
+    question: 'O que consumiu energia e o que devolveu energia hoje?',
+  },
+  4: {
+    message: 'Que bom perceber esse momento. Registrar o que ajudou torna esse cuidado repetível.',
+    question: 'Qual escolha contribuiu mais para você se sentir assim?',
+  },
+  5: {
+    message: 'Celebre sem cobrança de repetir tudo amanhã. Este momento já tem valor.',
+    question: 'O que você gostaria de guardar como lembrança deste dia?',
+  },
+};
+
 const monthPt = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const daysPt = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -33,7 +56,7 @@ export function MoodScreen() {
   const [tab, setTab] = useState<Tab>('hoje');
   const [selectedMood, setSelectedMood] = useState<1 | 2 | 3 | 4 | 5 | null>(null);
   const [note, setNote] = useState('');
-  const [saved, setSaved] = useState(false);
+  const [status, setStatus] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
   const today = new Date().toISOString().split('T')[0];
   const todayEntry = moodEntries.find((entry) => entry.date === today);
@@ -53,12 +76,15 @@ export function MoodScreen() {
     ? (moodEntries.reduce((sum, entry) => sum + entry.mood, 0) / moodEntries.length).toFixed(1)
     : '0.0';
 
-  const saveMood = () => {
+  const saveMood = async () => {
     if (!selectedMood) return;
-    addMoodEntry({ date: today, mood: selectedMood, note: note.trim() });
-    setSaved(true);
+    setStatus('');
+    const result = await addMoodEntry({ date: today, mood: selectedMood, note: note.trim() });
+    if (!result.ok) {
+      setStatus(result.message || 'Não foi possível salvar o registro.');
+      return;
+    }
     setNote('');
-    setTimeout(() => setSaved(false), 2300);
   };
 
   return (
@@ -105,6 +131,12 @@ export function MoodScreen() {
                 {moods.find((mood) => mood.value === selectedMood)?.emoji} {moods.find((mood) => mood.value === selectedMood)?.label}
               </Text>
             )}
+            {selectedMood ? (
+              <View style={styles.guidance}>
+                <Text style={styles.guidanceMessage}>{moodGuidance[selectedMood].message}</Text>
+                <Text style={styles.guidanceQuestion}>{moodGuidance[selectedMood].question}</Text>
+              </View>
+            ) : null}
             <View>
               <Text style={styles.label}>Nota opcional</Text>
               <TextInput
@@ -117,7 +149,7 @@ export function MoodScreen() {
                 style={styles.noteInput}
               />
             </View>
-            {saved && <Text style={styles.saved}>Humor registrado com sucesso.</Text>}
+            {status ? <Text style={commonText.error}>{status}</Text> : null}
             <Pressable disabled={!selectedMood} onPress={saveMood} style={({ pressed }) => [styles.saveButton, touchFeedback(pressed, !selectedMood), !selectedMood && { opacity: 0.45 }]}>
               <Text style={styles.saveButtonText}>Salvar Registro</Text>
             </Pressable>
@@ -194,6 +226,10 @@ function TodayMood({ entry, onReset }: { entry: MoodEntry; onReset: () => void }
         <Text style={styles.todayEmoji}>{mood.emoji}</Text>
         <Text style={styles.todayTitle}>Você está {mood.label.toLowerCase()} hoje</Text>
         {entry.note ? <Text style={styles.todayNote}>{entry.note}</Text> : null}
+        <View style={styles.guidance}>
+          <Text style={styles.guidanceMessage}>{moodGuidance[entry.mood].message}</Text>
+          <Text style={styles.guidanceQuestion}>{moodGuidance[entry.mood].question}</Text>
+        </View>
         <Chip label={`Registrado em ${formatDate(entry.date)}`} color={mood.color} />
       </Card>
       <Pressable onPress={onReset} style={({ pressed }) => [styles.resetButton, touchFeedback(pressed)]}>
@@ -257,6 +293,26 @@ const styles = StyleSheet.create({
   moodSelector: {
     flexDirection: 'row',
     gap: 8,
+  },
+  guidance: {
+    backgroundColor: colors.brandSoft,
+    borderColor: colors.glassBorder,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    gap: 6,
+    padding: 14,
+  },
+  guidanceMessage: {
+    color: colors.brandInk,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  guidanceQuestion: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 19,
   },
   moodButton: {
     alignItems: 'center',
