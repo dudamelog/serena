@@ -1,7 +1,7 @@
 import { Linking, Platform } from 'react-native';
 import { API_BASE_URL } from '../config';
 import { readJson, writeJson } from '../storage';
-import type { MoodEntry, Task, User } from '../context/AppContext';
+import type { MoodEntry, MoodReportEntry, Task, User } from '../context/AppContext';
 
 const DEVICE_KEY = 'serena_mobile_device_key';
 
@@ -140,6 +140,10 @@ export async function fetchAppData(token: string) {
   return { user: me.user, moods: moods.moods, tasks: tasks.tasks };
 }
 
+export function fetchMonthlyMoodReport(token: string) {
+  return authorizedRequest<{ moods: MoodReportEntry[] }>('/reports/mood-monthly', token);
+}
+
 export function saveMood(token: string, entry: Omit<MoodEntry, 'id'>) {
   return authorizedRequest<{ mood: MoodEntry }>('/moods', token, {
     method: 'POST',
@@ -162,6 +166,13 @@ export function createTask(token: string, task: Omit<Task, 'id' | 'completed' | 
   return authorizedRequest<{ task: Task }>('/tasks', token, {
     method: 'POST',
     body: JSON.stringify(task),
+  });
+}
+
+export function editTask(token: string, id: string, updates: Partial<Omit<Task, 'id' | 'createdAt'>>) {
+  return authorizedRequest<{ task: Task }>(`/tasks/${id}`, token, {
+    method: 'PATCH',
+    body: JSON.stringify(updates),
   });
 }
 
@@ -191,6 +202,10 @@ export function savePreferences(
     method: 'PATCH',
     body: JSON.stringify(preferences),
   });
+}
+
+export function removeAccount(token: string) {
+  return authorizedRequest<Record<string, never>>('/me', token, { method: 'DELETE' });
 }
 
 export function buyPlantItem(token: string, item: 'water' | 'fertilizer' | 'bloom' | 'sticker') {

@@ -88,12 +88,12 @@ Esta matriz registra a solicitação posterior de implementar também os requisi
 |---|---|---|
 | RF01 | Projeto Front-End Avançado | E-mail, senha, confirmação de e-mail e 2FA em `server/src/index.ts`, `LoginScreen.tsx` e `AppContext.tsx`; login com código verificado na aplicação. |
 | RF02 | Projeto Front-End Avançado | Solicitação por e-mail e token descartável em `/auth/forgot-password` e `/auth/reset-password`; fluxo verificado pela API. |
-| RF03 | Projeto Front-End Avançado | CRUD autenticado de humor e tarefas no backend, `api.ts`, `MoodScreen.tsx` e `TasksScreen.tsx`; criação, atualização e exclusão verificadas. |
-| RF04 | Projeto Front-End Avançado | CSV de humor/tarefas e relatório PDF autenticados; CSV baixado pela interface e PDF validado pela API. |
+| RF03 | Projeto Front-End Avançado | CRUD autenticado de humor e tarefas no backend e na interface; registros históricos de humor e tarefas pendentes/concluídas podem ser corrigidos, além de criados e excluídos. |
+| RF04 | Projeto Front-End Avançado | CSV de humor e tarefas e relatório PDF autenticados; as três exportações estão disponíveis no Perfil e células iniciadas como fórmulas são neutralizadas. |
 | RF05 | Projeto Front-End Avançado | Dashboard obtém dados em paralelo com `Promise.all`, e `/reports/dashboard` calcula métricas sem bloquear a interface. |
 | RF06 | Projeto Front-End Avançado | Registro diário com cinco ícones, nota opcional e persistência no backend; registro validado na interface. |
-| RF07 | Projeto Front-End Avançado | Histórico, média e relatório mensal em `MoodScreen.tsx` e `/reports/mood-monthly`; resposta validada. |
-| RF08 | Projeto Front-End Avançado | Criação, conclusão e exclusão de tarefas persistidas; criação validada na interface e ciclo completo validado pela API. |
+| RF07 | Projeto Front-End Avançado | Histórico, média e relatório do mês-calendário em `MoodScreen.tsx`, alimentados por `/reports/mood-monthly`. |
+| RF08 | Projeto Front-End Avançado | Criação, edição, conclusão e exclusão de tarefas persistidas e acessíveis pela interface. |
 | RF09 | Projeto Front-End Avançado | Pontos por tarefa e loja virtual da planta; troca por água reduziu os pontos e aumentou o crescimento na interface. |
 | RF10 | Projeto Front-End Avançado | `CrisisScreen.tsx` mantém contatos 188/192/193 e protocolos passo a passo disponíveis localmente. |
 | RF11 | Projeto Front-End Avançado | Cronômetro animado, três técnicas e persistência de sessões em `WellbeingScreen.tsx`; contagem regressiva e API verificadas. |
@@ -113,7 +113,7 @@ Esta matriz registra a solicitação posterior de implementar também os requisi
 | RNF04 | Projeto Front-End Avançado | Hierarquia direta, alertas não intrusivos, rótulos, papéis e estados acessíveis nos controles compartilhados e fluxos principais. |
 | RNF05 | Projeto Front-End Avançado | Protocolos e telefones de crise são conteúdo local e não aguardam resposta da API. |
 | RNF06 | Novos Requisitos | Layout web/mobile validado em 1365 px e 390 px, inclusive com alto contraste e texto ampliado ativos. |
-| RNF07 | Novos Requisitos | JWT, bcrypt, 2FA, autorização por proprietário, rate limit de autenticação, CORS de produção, criptografia e consentimento LGPD. |
+| RNF07 | Novos Requisitos | JWT versionado, bcrypt, 2FA, autorização por proprietário, rate limit de autenticação, CORS de produção, criptografia e consentimento LGPD; redefinir a senha invalida sessões e dispositivos, e o perfil permite excluir a conta e seus dados relacionados. |
 | RNF08 | Novos Requisitos | Alto contraste, texto ampliado e modos para deuteranopia, protanopia e tritanopia persistidos no perfil e aplicados ao app. |
 | RNF09 | Novos Requisitos | A planta Serena conduz o tutorial geral com escurecimento seletivo, anel de foco e demonstração de humor sem criar dados reais. |
 | RNF10 | Novos Requisitos | Termos acessíveis no cadastro e perfil; criação de conta exige consentimento registrado. |
@@ -137,6 +137,8 @@ Esta matriz registra a solicitação posterior de implementar também os requisi
 - saúde da API e banco em `/health/ready`;
 - autenticação, redefinição de senha, CRUD, relatórios, exportações e sessão de respiração pela API;
 - login, 2FA, tutorial, humor, tarefas, planta, Zen, SOS, termos, privacidade e acessibilidade no navegador real;
+- testes automatizados da API para invalidação de sessão, exclusão da conta, isolamento entre usuários, criptografia, consentimento de relatório, neutralização de fórmulas CSV e concorrência de pontos/compras;
+- conclusão concorrente de uma tarefa concede pontos uma única vez, e compras concorrentes não deixam saldo negativo;
 - viewport mobile de 390 × 844 sem largura excedente.
 
 ## Fora das prioridades visuais originais

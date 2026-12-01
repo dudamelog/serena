@@ -28,6 +28,7 @@ model User {
   emailVerified     Boolean            @default(false)
   points            Int                @default(0)
   streak            Int                @default(0)
+  sessionVersion        Int                @default(0)
   breathingSessions          Int                @default(0)
   includeMoodNotesInReports Boolean            @default(false)
   tutorialCompleted         Boolean            @default(false)

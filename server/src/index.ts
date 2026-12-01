@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import bcrypt from 'bcryptjs';
 import cors from 'cors';
 import { stringify } from 'csv-stringify/sync';
@@ -126,6 +127,10 @@ function routeParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value || '';
 }
 
+function safeSpreadsheetCell(value: string) {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
 function hashSecret(value: string) {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
@@ -171,8 +176,8 @@ function makeToken() {
   return crypto.randomBytes(32).toString('hex');
 }
 
-function signToken(userId: string) {
-  return jwt.sign({ sub: userId }, jwtSecret, { expiresIn: '7d' });
+function signToken(user: Pick<User, 'id' | 'sessionVersion'>) {
+  return jwt.sign({ sub: user.id, sv: user.sessionVersion }, jwtSecret, { expiresIn: '7d' });
 }
 
 function publicUser(user: User) {
@@ -270,13 +275,22 @@ async function sendVerificationEmail(user: User) {
   return { devCode: delivery.skipped ? code : undefined };
 }
 
-function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
+async function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
   const header = req.get('authorization');
   const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
   if (!token) return res.status(401).json({ error: 'missing_token' });
   try {
-    const payload = jwt.verify(token, jwtSecret) as { sub?: string };
-    if (!payload.sub) return res.status(401).json({ error: 'invalid_token' });
+    const payload = jwt.verify(token, jwtSecret) as { sub?: string; sv?: number };
+    if (!payload.sub || payload.sv === undefined) {
+      return res.status(401).json({ error: 'invalid_token' });
+    }
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { sessionVersion: true },
+    });
+    if (!user || user.sessionVersion !== payload.sv) {
+      return res.status(401).json({ error: 'invalid_token' });
+    }
     req.userId = payload.sub;
     next();
   } catch {
@@ -407,7 +421,7 @@ app.post('/auth/verify-email', async (req, res, next) => {
         create: { userId: user.id, deviceKey, label: body.deviceLabel, trusted: true },
       }),
     ]);
-    res.json({ token: signToken(verifiedUser.id), user: publicUser(verifiedUser) });
+    res.json({ token: signToken(verifiedUser), user: publicUser(verifiedUser) });
   } catch (error) {
     next(error);
   }
@@ -474,7 +488,7 @@ app.post('/auth/2fa/verify', async (req, res, next) => {
         create: { userId: user.id, deviceKey, label: body.deviceLabel, trusted: true },
       }),
     ]);
-    res.json({ token: signToken(user.id), user: publicUser(user) });
+    res.json({ token: signToken(user), user: publicUser(user) });
   } catch (error) {
     next(error);
   }
@@ -526,8 +540,12 @@ app.post('/auth/reset-password', async (req, res, next) => {
     if (!authCode?.userId) return res.status(400).json({ error: 'invalid_or_expired_token' });
     const passwordHash = await bcrypt.hash(body.password, 12);
     await prisma.$transaction([
-      prisma.user.update({ where: { id: authCode.userId }, data: { passwordHash } }),
+      prisma.user.update({
+        where: { id: authCode.userId },
+        data: { passwordHash, sessionVersion: { increment: 1 } },
+      }),
       prisma.authCode.update({ where: { id: authCode.id }, data: { consumedAt: new Date() } }),
+      prisma.userDevice.deleteMany({ where: { userId: authCode.userId } }),
     ]);
     res.json({ message: 'password_updated' });
   } catch (error) {
@@ -552,6 +570,15 @@ app.patch('/me/preferences', requireAuth, async (req: AuthRequest, res, next) =>
       data: preferences,
     });
     res.json({ user: publicUser(user) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.delete('/me', requireAuth, async (req: AuthRequest, res, next) => {
+  try {
+    await prisma.user.delete({ where: { id: req.userId } });
+    res.status(204).send();
   } catch (error) {
     next(error);
   }
@@ -649,13 +676,23 @@ app.patch('/tasks/:id', requireAuth, async (req: AuthRequest, res, next) => {
 app.post('/tasks/:id/complete', requireAuth, async (req: AuthRequest, res, next) => {
   try {
     const id = routeParam(req.params.id);
-    const currentTask = await prisma.task.findFirstOrThrow({ where: { id, userId: req.userId! } });
-    if (currentTask.completed) return res.json({ task: currentTask });
-    const [task, user] = await prisma.$transaction([
-      prisma.task.update({ where: { id: currentTask.id }, data: { completed: true, completedAt: new Date() } }),
-      prisma.user.update({ where: { id: req.userId }, data: { points: { increment: currentTask.points } } }),
-    ]);
-    res.json({ task, user: publicUser(user) });
+    const result = await prisma.$transaction(async (transaction) => {
+      const completion = await transaction.task.updateMany({
+        where: { id, userId: req.userId!, completed: false },
+        data: { completed: true, completedAt: new Date() },
+      });
+      const task = await transaction.task.findFirstOrThrow({
+        where: { id, userId: req.userId! },
+      });
+      const user = completion.count === 1
+        ? await transaction.user.update({
+          where: { id: req.userId },
+          data: { points: { increment: task.points } },
+        })
+        : await transaction.user.findUniqueOrThrow({ where: { id: req.userId } });
+      return { task, user };
+    });
+    res.json({ task: result.task, user: publicUser(result.user) });
   } catch (error) {
     next(error);
   }
@@ -683,23 +720,53 @@ app.get('/rewards/plant', requireAuth, async (req: AuthRequest, res, next) => {
 app.post('/rewards/plant/purchase', requireAuth, async (req: AuthRequest, res, next) => {
   try {
     const { item } = plantPurchaseSchema.parse(req.body);
-    const current = await prisma.user.findUniqueOrThrow({ where: { id: req.userId } });
     const costs = { water: 25, fertilizer: 50, bloom: 100, sticker: 75 } as const;
     const cost = costs[item];
-    if (current.points < cost) {
-      return res.status(400).json({ error: 'insufficient_points' });
-    }
-    if (item === 'bloom' && current.plantGrowth < 60) {
-      return res.status(400).json({ error: 'plant_not_ready' });
-    }
-    const data = item === 'water'
-      ? { points: { decrement: cost }, plantWater: { increment: 1 }, plantGrowth: Math.min(100, current.plantGrowth + 5) }
+    const updated = item === 'water'
+      ? await prisma.$executeRaw`
+          UPDATE \`User\`
+          SET points = points - ${cost},
+              plantWater = plantWater + 1,
+              plantGrowth = LEAST(100, plantGrowth + 5)
+          WHERE id = ${req.userId} AND points >= ${cost}
+        `
       : item === 'fertilizer'
-        ? { points: { decrement: cost }, plantFertilizer: { increment: 1 }, plantGrowth: Math.min(100, current.plantGrowth + 15) }
+        ? await prisma.$executeRaw`
+            UPDATE \`User\`
+            SET points = points - ${cost},
+                plantFertilizer = plantFertilizer + 1,
+                plantGrowth = LEAST(100, plantGrowth + 15)
+            WHERE id = ${req.userId} AND points >= ${cost}
+          `
         : item === 'sticker'
-          ? { points: { decrement: cost }, plantStickers: { increment: 1 } }
-          : { points: { decrement: cost }, plantGrowth: 100, plantBloomed: true };
-    const user = await prisma.user.update({ where: { id: current.id }, data });
+          ? await prisma.$executeRaw`
+              UPDATE \`User\`
+              SET points = points - ${cost},
+                  plantStickers = plantStickers + 1
+              WHERE id = ${req.userId} AND points >= ${cost}
+            `
+          : await prisma.$executeRaw`
+              UPDATE \`User\`
+              SET points = points - ${cost},
+                  plantGrowth = 100,
+                  plantBloomed = true
+              WHERE id = ${req.userId}
+                AND points >= ${cost}
+                AND plantGrowth >= 60
+            `;
+
+    if (updated !== 1) {
+      const current = await prisma.user.findUniqueOrThrow({ where: { id: req.userId } });
+      if (current.points < cost) {
+        return res.status(400).json({ error: 'insufficient_points' });
+      }
+      if (item === 'bloom' && current.plantGrowth < 60) {
+        return res.status(400).json({ error: 'plant_not_ready' });
+      }
+      throw new Error('plant_purchase_not_applied');
+    }
+
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: req.userId } });
     res.json({ user: publicUser(user), purchased: item, cost });
   } catch (error) {
     next(error);
@@ -773,7 +840,7 @@ app.get('/exports/mood.csv', requireAuth, async (req: AuthRequest, res, next) =>
     const csv = stringify(moods.map((entry) => ({
       date: toIsoDate(entry.date),
       mood: entry.mood,
-      note: user.includeMoodNotesInReports ? decryptMoodNote(entry.note) : '',
+      note: user.includeMoodNotesInReports ? safeSpreadsheetCell(decryptMoodNote(entry.note)) : '',
     })), { header: true });
     res.header('content-type', 'text/csv; charset=utf-8');
     res.attachment('serena-humor.csv').send(csv);
@@ -786,8 +853,8 @@ app.get('/exports/tasks.csv', requireAuth, async (req: AuthRequest, res, next) =
   try {
     const tasks = await prisma.task.findMany({ where: { userId: req.userId }, orderBy: { createdAt: 'desc' } });
     const csv = stringify(tasks.map((task) => ({
-      title: task.title,
-      category: task.category,
+      title: safeSpreadsheetCell(task.title),
+      category: safeSpreadsheetCell(task.category),
       difficulty: task.difficulty,
       points: task.points,
       completed: task.completed,
@@ -874,6 +941,9 @@ app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (typeof error === 'object' && error && 'code' in error && error.code === 'P2002') {
     return res.status(409).json({ error: 'already_exists' });
   }
+  if (typeof error === 'object' && error && 'code' in error && error.code === 'P2025') {
+    return res.status(404).json({ error: 'not_found' });
+  }
   if (error instanceof Error && error.name === 'EmailDeliveryError') {
     return res.status(502).json({ error: 'email_delivery_failed', message: error.message });
   }
@@ -881,6 +951,10 @@ app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   return res.status(500).json({ error: 'internal_error' });
 });
 
-app.listen(port, () => {
-  console.log(`Serena API listening on ${apiUrl}`);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  app.listen(port, () => {
+    console.log(`Serena API listening on ${apiUrl}`);
+  });
+}
+
+export { app, prisma };

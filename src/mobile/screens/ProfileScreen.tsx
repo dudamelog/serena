@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Accessibility, Bell, BookOpen, CheckSquare, ChevronRight, Download, Flame, LogOut, RotateCcw, Star, Wind } from 'lucide-react-native';
+import { Accessibility, Bell, BookOpen, CheckSquare, ChevronRight, Download, Flame, LogOut, RotateCcw, Star, Trash2, Wind } from 'lucide-react-native';
 import { TermsModal } from '../components/TermsModal';
 import { Card, Logo, ScreenScroll, StatBox, touchFeedback } from '../components/ui';
 import { useApp } from '../context/AppContext';
 import { colors, fonts, radii } from '../theme';
 
 export function ProfileScreen() {
-  const { user, logout, tasks, moodEntries, achievements, updatePreferences, downloadExport } = useApp();
+  const { user, logout, deleteAccount, tasks, moodEntries, achievements, updatePreferences, downloadExport } = useApp();
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const level = Math.floor(user.points / 500) + 1;
   const completedTasks = tasks.filter((task) => task.completed).length;
@@ -18,6 +20,17 @@ export function ProfileScreen() {
 
   const doLogout = async () => {
     await logout();
+    router.replace('/login');
+  };
+
+  const doDeleteAccount = async () => {
+    setDeleting(true);
+    const result = await deleteAccount();
+    setDeleting(false);
+    if (!result.ok) {
+      Alert.alert('Excluir conta', result.message);
+      return;
+    }
     router.replace('/login');
   };
 
@@ -92,6 +105,7 @@ export function ProfileScreen() {
         <SettingRow icon={<BookOpen size={18} color={colors.infoStrong} />} label="Termos de Serviço" desc="Privacidade, LGPD e uso responsável" bg={colors.blueSoft} onPress={() => setShowTerms(true)} />
         <SettingRow icon={<RotateCcw size={18} color={colors.success} />} label="Rever tutorial" desc="Abrir novamente o guia da planta Serena" bg={colors.greenSoft} onPress={() => savePreference({ tutorialCompleted: false })} />
         <SettingRow icon={<Download size={18} color={colors.success} />} label="Exportar Humor CSV" desc="Baixar registros autorizados" bg={colors.greenSoft} onPress={() => openExport('/exports/mood.csv')} />
+        <SettingRow icon={<Download size={18} color={colors.success} />} label="Exportar Tarefas CSV" desc="Baixar tarefas e status" bg={colors.greenSoft} onPress={() => openExport('/exports/tasks.csv')} />
         <SettingRow icon={<Download size={18} color={colors.success} />} label="Relatório PDF" desc="Baixar resumo pessoal" bg={colors.greenSoft} onPress={() => openExport('/exports/user-report.pdf')} />
       </Card>
 
@@ -160,6 +174,25 @@ export function ProfileScreen() {
         </View>
       )}
 
+      {!confirmDelete ? (
+        <Pressable accessibilityLabel="Excluir conta e todos os dados" accessibilityRole="button" onPress={() => setConfirmDelete(true)} style={({ pressed }) => [styles.logoutButton, touchFeedback(pressed)]}>
+          <Trash2 size={18} color={colors.danger} />
+          <Text style={styles.logoutText}>Excluir conta e dados</Text>
+        </Pressable>
+      ) : (
+        <View style={styles.confirmBox}>
+          <Text style={styles.confirmTitle}>Excluir permanentemente sua conta, humor, tarefas e histórico?</Text>
+          <View style={styles.confirmActions}>
+            <Pressable accessibilityLabel="Cancelar exclusão da conta" accessibilityRole="button" disabled={deleting} onPress={() => setConfirmDelete(false)} style={({ pressed }) => [styles.cancelButton, touchFeedback(pressed, deleting)]}>
+              <Text style={styles.cancelText}>Cancelar</Text>
+            </Pressable>
+            <Pressable accessibilityLabel="Confirmar exclusão permanente da conta" accessibilityRole="button" disabled={deleting} onPress={doDeleteAccount} style={({ pressed }) => [styles.confirmButton, touchFeedback(pressed, deleting)]}>
+              <Text style={styles.confirmText}>{deleting ? 'Excluindo...' : 'Excluir permanentemente'}</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
       <Text style={styles.footer}>Serena v1.0 - Em conformidade com a LGPD</Text>
       <TermsModal visible={showTerms} onClose={() => setShowTerms(false)} />
     </ScreenScroll>
@@ -180,7 +213,7 @@ function SettingRow({
   onPress?: () => void;
 }) {
   return (
-    <Pressable disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.settingRow, onPress && touchFeedback(pressed)]}>
+    <Pressable accessibilityLabel={label} accessibilityRole={onPress ? 'button' : undefined} accessibilityState={{ disabled: !onPress }} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.settingRow, onPress && touchFeedback(pressed)]}>
       <View style={[styles.settingIcon, { backgroundColor: bg }]}>{icon}</View>
       <View style={{ flex: 1 }}>
         <Text style={styles.settingLabel}>{label}</Text>

@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Calendar, Trash2, TrendingUp } from 'lucide-react-native';
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Calendar, Pencil, Trash2, TrendingUp, X } from 'lucide-react-native';
 import { Card, Chip, EmptyState, MiniBars, ScreenScroll, SectionTitle, SegmentedControl, commonText, touchFeedback } from '../components/ui';
 import { GuideTarget, useTutorialGuide } from '../components/TutorialOverlay';
-import { MoodEntry, useApp } from '../context/AppContext';
+import { MoodEntry, MoodReportEntry, useApp } from '../context/AppContext';
 import { colors, fonts, radii, shadows } from '../theme';
 
 type Tab = 'hoje' | 'historico' | 'relatorio';
@@ -53,7 +53,13 @@ function formatDay(dateStr: string) {
 }
 
 export function MoodScreen() {
-  const { moodEntries, addMoodEntry, deleteMoodEntry } = useApp();
+  const {
+    moodEntries,
+    addMoodEntry,
+    updateMoodEntry,
+    deleteMoodEntry,
+    loadMonthlyMoodReport,
+  } = useApp();
   const { activeTarget, reportTargetPress } = useTutorialGuide();
   const guideMoodActive = activeTarget?.startsWith('mood-') ?? false;
   const wasGuideActive = useRef(false);
@@ -62,6 +68,10 @@ export function MoodScreen() {
   const [note, setNote] = useState('');
   const [status, setStatus] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [editingEntry, setEditingEntry] = useState<MoodEntry | null>(null);
+  const [monthlyEntries, setMonthlyEntries] = useState<MoodReportEntry[]>([]);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState('');
   const today = new Date().toISOString().split('T')[0];
   const todayEntry = moodEntries.find((entry) => entry.date === today);
 
@@ -79,19 +89,41 @@ export function MoodScreen() {
     wasGuideActive.current = guideMoodActive;
   }, [guideMoodActive]);
 
+  useEffect(() => {
+    if (tab !== 'relatorio') return;
+    let active = true;
+    setReportLoading(true);
+    setReportError('');
+    void loadMonthlyMoodReport().then((result) => {
+      if (!active) return;
+      if (result.ok) {
+        setMonthlyEntries(result.moods || []);
+      } else {
+        setMonthlyEntries([]);
+        setReportError(result.message || 'Não foi possível carregar o relatório mensal.');
+      }
+      setReportLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [tab, moodEntries]);
+
   const sorted = useMemo(() => [...moodEntries].sort((a, b) => b.date.localeCompare(a.date)), [moodEntries]);
-  const chartData = useMemo(() => Array.from({ length: 30 }, (_, index) => {
-    const date = new Date();
-    date.setDate(date.getDate() - (29 - index));
-    const dateStr = date.toISOString().split('T')[0];
-    return moodEntries.find((entry) => entry.date === dateStr)?.mood ?? null;
-  }), [moodEntries]);
+  const chartData = useMemo(() => {
+    const now = new Date();
+    return Array.from({ length: now.getDate() }, (_, index) => {
+      const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), index + 1));
+      const dateStr = date.toISOString().split('T')[0];
+      return monthlyEntries.find((entry) => entry.date === dateStr)?.mood ?? null;
+    });
+  }, [monthlyEntries]);
   const distribution = useMemo(() => moods.map((mood) => ({
     ...mood,
-    count: moodEntries.filter((entry) => entry.mood === mood.value).length,
-  })), [moodEntries]);
-  const avgMood = moodEntries.length
-    ? (moodEntries.reduce((sum, entry) => sum + entry.mood, 0) / moodEntries.length).toFixed(1)
+    count: monthlyEntries.filter((entry) => entry.mood === mood.value).length,
+  })), [monthlyEntries]);
+  const avgMood = monthlyEntries.length
+    ? (monthlyEntries.reduce((sum, entry) => sum + entry.mood, 0) / monthlyEntries.length).toFixed(1)
     : '0.0';
 
   const saveMood = async () => {
@@ -110,6 +142,22 @@ export function MoodScreen() {
     setNote('');
   };
 
+  const saveEditedMood = async (mood: 1 | 2 | 3 | 4 | 5, editedNote: string) => {
+    if (!editingEntry) return false;
+    const result = await updateMoodEntry(editingEntry.id, {
+      date: editingEntry.date,
+      mood,
+      note: editedNote.trim(),
+    });
+    if (!result.ok) {
+      setStatus(result.message || 'Não foi possível atualizar o registro.');
+      return false;
+    }
+    setEditingEntry(null);
+    setStatus('Registro de humor atualizado.');
+    return true;
+  };
+
   return (
     <ScreenScroll>
       <SegmentedControl
@@ -124,7 +172,11 @@ export function MoodScreen() {
 
       {tab === 'hoje' && (
         todayEntry && !guideMoodActive ? (
-          <TodayMood entry={todayEntry} onReset={() => deleteMoodEntry(todayEntry.id)} />
+          <TodayMood
+            entry={todayEntry}
+            onEdit={() => setEditingEntry(todayEntry)}
+            onReset={() => deleteMoodEntry(todayEntry.id)}
+          />
         ) : (
           <View style={styles.stack}>
             <View>
@@ -137,7 +189,8 @@ export function MoodScreen() {
                   <Pressable
                     accessibilityLabel={mood.label}
                     accessibilityRole="radio"
-                    accessibilityState={{ selected: selectedMood === mood.value }}
+                    accessibilityState={{ checked: selectedMood === mood.value }}
+                    aria-checked={selectedMood === mood.value}
                     onPress={() => {
                       setSelectedMood(mood.value);
                       if (mood.value === 4) reportTargetPress('mood-good');
@@ -217,6 +270,7 @@ export function MoodScreen() {
               expanded={expanded === entry.id}
               onToggle={() => setExpanded(expanded === entry.id ? null : entry.id)}
               onDelete={() => deleteMoodEntry(entry.id)}
+              onEdit={() => setEditingEntry(entry)}
             />
           )) : (
             <EmptyState icon="📝" title="Nenhum registro ainda" body="Comece registrando seu humor hoje." />
@@ -226,14 +280,19 @@ export function MoodScreen() {
 
       {tab === 'relatorio' && (
         <View style={styles.stack}>
+          {reportLoading ? <Text style={commonText.subtitle}>Carregando relatório mensal...</Text> : null}
+          {reportError ? <Text style={commonText.error}>{reportError}</Text> : null}
+          <Text style={commonText.subtitle}>
+            {monthPt[new Date().getMonth()]} · {new Date().getFullYear()}
+          </Text>
           <View style={styles.summaryRow}>
-            <ReportTile value={moodEntries.length} label="Registros" color={colors.primaryStrong} bg={colors.lavender} />
-            <ReportTile value={avgMood} label="Média" color={colors.success} bg={colors.greenSoft} />
+            <ReportTile value={monthlyEntries.length} label="Registros no mês" color={colors.primaryStrong} bg={colors.lavender} />
+            <ReportTile value={avgMood} label="Média mensal" color={colors.success} bg={colors.greenSoft} />
           </View>
           <Card>
             <View style={styles.cardTitleRow}>
               <TrendingUp size={17} color={colors.primaryStrong} />
-              <Text style={styles.cardTitle}>Oscilação últimos 30 dias</Text>
+              <Text style={styles.cardTitle}>Oscilação no mês atual</Text>
             </View>
             <MiniBars values={chartData} />
           </Card>
@@ -251,7 +310,7 @@ export function MoodScreen() {
                       style={[
                         styles.distributionFill,
                         {
-                          width: `${moodEntries.length ? Math.max(8, (item.count / moodEntries.length) * 100) : 0}%`,
+                          width: `${monthlyEntries.length ? Math.max(8, (item.count / monthlyEntries.length) * 100) : 0}%`,
                           backgroundColor: item.color,
                         },
                       ]}
@@ -264,11 +323,24 @@ export function MoodScreen() {
           </Card>
         </View>
       )}
+      <EditMoodModal
+        entry={editingEntry}
+        onClose={() => setEditingEntry(null)}
+        onSubmit={saveEditedMood}
+      />
     </ScreenScroll>
   );
 }
 
-function TodayMood({ entry, onReset }: { entry: MoodEntry; onReset: () => void }) {
+function TodayMood({
+  entry,
+  onEdit,
+  onReset,
+}: {
+  entry: MoodEntry;
+  onEdit: () => void;
+  onReset: () => void;
+}) {
   const mood = moods.find((item) => item.value === entry.mood)!;
   return (
     <View style={styles.stack}>
@@ -282,10 +354,16 @@ function TodayMood({ entry, onReset }: { entry: MoodEntry; onReset: () => void }
         </View>
         <Chip label={`Registrado em ${formatDate(entry.date)}`} color={mood.color} />
       </Card>
-      <Pressable onPress={onReset} style={({ pressed }) => [styles.resetButton, touchFeedback(pressed)]}>
-        <Trash2 size={15} color={colors.danger} />
-        <Text style={styles.resetText}>Redefinir registro de hoje</Text>
-      </Pressable>
+      <View style={styles.recordActions}>
+        <Pressable accessibilityLabel="Editar registro de hoje" accessibilityRole="button" onPress={onEdit} style={({ pressed }) => [styles.editButton, touchFeedback(pressed)]}>
+          <Pencil size={15} color={colors.primaryStrong} />
+          <Text style={styles.editText}>Editar registro</Text>
+        </Pressable>
+        <Pressable accessibilityLabel="Excluir registro de hoje" accessibilityRole="button" onPress={onReset} style={({ pressed }) => [styles.resetButton, touchFeedback(pressed)]}>
+          <Trash2 size={15} color={colors.danger} />
+          <Text style={styles.resetText}>Excluir</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -294,11 +372,13 @@ function HistoryItem({
   entry,
   expanded,
   onToggle,
+  onEdit,
   onDelete,
 }: {
   entry: MoodEntry;
   expanded: boolean;
   onToggle: () => void;
+  onEdit: () => void;
   onDelete: () => void;
 }) {
   const mood = moods.find((item) => item.value === entry.mood)!;
@@ -317,13 +397,97 @@ function HistoryItem({
       {expanded && (
         <View style={styles.historyExpanded}>
           <Text style={styles.historyNote}>{entry.note || 'Sem nota.'}</Text>
-          <Pressable onPress={onDelete} style={({ pressed }) => [styles.deleteInline, touchFeedback(pressed)]}>
-            <Trash2 size={13} color={colors.danger} />
-            <Text style={styles.deleteText}>Excluir registro</Text>
-          </Pressable>
+          <View style={styles.historyActions}>
+            <Pressable accessibilityLabel={`Editar registro de ${formatDate(entry.date)}`} accessibilityRole="button" onPress={onEdit} style={({ pressed }) => [styles.editInline, touchFeedback(pressed)]}>
+              <Pencil size={13} color={colors.primaryStrong} />
+              <Text style={styles.editInlineText}>Editar</Text>
+            </Pressable>
+            <Pressable accessibilityLabel={`Excluir registro de ${formatDate(entry.date)}`} accessibilityRole="button" onPress={onDelete} style={({ pressed }) => [styles.deleteInline, touchFeedback(pressed)]}>
+              <Trash2 size={13} color={colors.danger} />
+              <Text style={styles.deleteText}>Excluir registro</Text>
+            </Pressable>
+          </View>
         </View>
       )}
     </Card>
+  );
+}
+
+function EditMoodModal({
+  entry,
+  onClose,
+  onSubmit,
+}: {
+  entry: MoodEntry | null;
+  onClose: () => void;
+  onSubmit: (mood: 1 | 2 | 3 | 4 | 5, note: string) => Promise<boolean>;
+}) {
+  const [value, setValue] = useState<1 | 2 | 3 | 4 | 5>(entry?.mood || 3);
+  const [editedNote, setEditedNote] = useState(entry?.note || '');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!entry) return;
+    setValue(entry.mood);
+    setEditedNote(entry.note);
+  }, [entry]);
+
+  const save = async () => {
+    setSaving(true);
+    await onSubmit(value, editedNote);
+    setSaving(false);
+  };
+
+  return (
+    <Modal visible={Boolean(entry)} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.modalOverlay} accessibilityViewIsModal>
+        <View style={styles.editSheet}>
+          <View style={styles.editHeader}>
+            <View>
+              <Text style={styles.editTitle}>Editar humor</Text>
+              <Text style={commonText.subtitle}>{entry ? formatDate(entry.date) : ''}</Text>
+            </View>
+            <Pressable accessibilityLabel="Fechar edição de humor" accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.closeButton, touchFeedback(pressed)]}>
+              <X size={18} color={colors.primaryStrong} />
+            </Pressable>
+          </View>
+          <View accessibilityRole="radiogroup" style={styles.moodSelector}>
+            {moods.map((mood) => (
+              <View key={mood.value} style={styles.moodTarget}>
+                <Pressable
+                  accessibilityLabel={mood.label}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: value === mood.value }}
+                  aria-checked={value === mood.value}
+                  onPress={() => setValue(mood.value)}
+                  style={({ pressed }) => [
+                    styles.moodButton,
+                    { backgroundColor: value === mood.value ? mood.bg : colors.glass },
+                    value === mood.value && { borderColor: mood.color },
+                    touchFeedback(pressed),
+                  ]}
+                >
+                  <Text style={styles.moodEmoji}>{mood.emoji}</Text>
+                  <Text style={[styles.moodScore, { color: mood.color }]}>{mood.value}</Text>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+          <TextInput
+            accessibilityLabel="Nota do registro de humor"
+            multiline
+            value={editedNote}
+            onChangeText={setEditedNote}
+            placeholder="Como foi seu dia? O que aconteceu?"
+            placeholderTextColor={colors.softMuted}
+            style={styles.noteInput}
+          />
+          <Pressable accessibilityLabel="Salvar alterações do humor" accessibilityRole="button" disabled={saving} onPress={save} style={({ pressed }) => [styles.saveButton, touchFeedback(pressed, saving), saving && { opacity: 0.55 }]}>
+            <Text style={styles.saveButtonText}>{saving ? 'Salvando...' : 'Salvar alterações'}</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -470,6 +634,27 @@ const styles = StyleSheet.create({
     fontFamily: fonts.heading,
     fontSize: 15,
   },
+  recordActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  editButton: {
+    alignItems: 'center',
+    backgroundColor: colors.lavender,
+    borderColor: colors.primaryStrong,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    flex: 1,
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'center',
+    minHeight: 50,
+  },
+  editText: {
+    color: colors.primaryStrong,
+    fontFamily: fonts.heading,
+    fontSize: 14,
+  },
   historyHeader: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -512,6 +697,21 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 13,
     lineHeight: 20,
+  },
+  historyActions: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 18,
+  },
+  editInline: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6,
+  },
+  editInlineText: {
+    color: colors.primaryStrong,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 12,
   },
   deleteInline: {
     alignItems: 'center',
@@ -581,5 +781,41 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodySemiBold,
     fontSize: 12,
     width: 22,
+  },
+  modalOverlay: {
+    backgroundColor: colors.overlay,
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  editSheet: {
+    backgroundColor: colors.background,
+    borderColor: colors.border,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    gap: 16,
+    padding: 22,
+    paddingBottom: 28,
+    ...shadows.card,
+  },
+  editHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  editTitle: {
+    color: colors.ink,
+    fontFamily: fonts.headingBold,
+    fontSize: 21,
+  },
+  closeButton: {
+    alignItems: 'center',
+    backgroundColor: colors.glass,
+    borderColor: colors.glassBorder,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    height: 38,
+    justifyContent: 'center',
+    width: 38,
   },
 });

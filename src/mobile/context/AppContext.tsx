@@ -5,8 +5,10 @@ import {
   buyPlantItem,
   createTask,
   downloadAuthorizedExport,
+  editTask as editTaskApi,
   editMood,
   fetchAppData,
+  fetchMonthlyMoodReport,
   finishTask,
   forgotPassword as requestPasswordResetApi,
   loginUser,
@@ -14,6 +16,7 @@ import {
   registerUser,
   removeMood,
   removeTask,
+  removeAccount,
   resendVerificationCode,
   resetPassword as submitPasswordReset,
   saveMood,
@@ -28,6 +31,12 @@ export interface MoodEntry {
   date: string;
   mood: 1 | 2 | 3 | 4 | 5;
   note: string;
+}
+
+export interface MoodReportEntry {
+  date: string;
+  mood: 1 | 2 | 3 | 4 | 5;
+  note?: string;
 }
 
 export interface Task {
@@ -75,6 +84,10 @@ export interface User {
   plantBloomed: boolean;
 }
 
+export interface MoodReportResult extends AuthResult {
+  moods?: MoodReportEntry[];
+}
+
 type AuthPurpose = 'login' | 'register' | 'new-device';
 
 interface PendingAuth {
@@ -106,14 +119,17 @@ interface AppContextType {
   logout: () => Promise<void>;
   addMoodEntry: (entry: Omit<MoodEntry, 'id'>) => Promise<AuthResult>;
   updateMoodEntry: (id: string, updates: Partial<MoodEntry>) => Promise<AuthResult>;
+  loadMonthlyMoodReport: () => Promise<MoodReportResult>;
   deleteMoodEntry: (id: string) => Promise<AuthResult>;
   addTask: (task: Omit<Task, 'id' | 'completed' | 'createdAt'>) => Promise<AuthResult>;
+  editTask: (id: string, updates: Partial<Omit<Task, 'id' | 'createdAt'>>) => Promise<AuthResult>;
   completeTask: (id: string) => Promise<AuthResult>;
   deleteTask: (id: string) => Promise<AuthResult>;
   incrementBreathingSessions: (pattern: string, durationSec: number) => Promise<AuthResult>;
   updatePreferences: (preferences: Partial<Pick<User,
     'includeMoodNotesInReports' | 'tutorialCompleted' | 'highContrast' | 'colorVisionMode' | 'largeText'>>) => Promise<AuthResult>;
   purchasePlantItem: (item: 'water' | 'fertilizer' | 'bloom' | 'sticker') => Promise<AuthResult>;
+  deleteAccount: () => Promise<AuthResult>;
   downloadExport: (path: string) => Promise<AuthResult>;
 }
 
@@ -394,6 +410,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const loadMonthlyMoodReport = async (): Promise<MoodReportResult> => {
+    try {
+      const response = await fetchMonthlyMoodReport(token);
+      return { ok: true, moods: response.moods };
+    } catch {
+      return { ok: false, message: 'Não foi possível carregar o relatório mensal.' };
+    }
+  };
+
   const addTask = async (task: Omit<Task, 'id' | 'completed' | 'createdAt'>): Promise<AuthResult> => {
     try {
       const response = await createTask(token, task);
@@ -401,6 +426,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return { ok: true };
     } catch {
       return { ok: false, message: 'Não foi possível criar a tarefa.' };
+    }
+  };
+
+  const editTask = async (
+    id: string,
+    updates: Partial<Omit<Task, 'id' | 'createdAt'>>,
+  ): Promise<AuthResult> => {
+    try {
+      const response = await editTaskApi(token, id, updates);
+      setTasks((previous) => previous.map((task) => (task.id === id ? response.task : task)));
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'Não foi possível atualizar a tarefa.' };
     }
   };
 
@@ -461,6 +499,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const deleteAccount = async (): Promise<AuthResult> => {
+    try {
+      await removeAccount(token);
+      await logout();
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'Não foi possível excluir a conta.' };
+    }
+  };
+
   const downloadExport = async (path: string): Promise<AuthResult> => {
     try {
       await downloadAuthorizedExport(path, token);
@@ -489,13 +537,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         addMoodEntry,
         updateMoodEntry,
         deleteMoodEntry,
+        loadMonthlyMoodReport,
         addTask,
         completeTask,
+        editTask,
         deleteTask,
         incrementBreathingSessions,
         updatePreferences,
         purchasePlantItem,
         downloadExport,
+        deleteAccount,
       }}
     >
       {children}

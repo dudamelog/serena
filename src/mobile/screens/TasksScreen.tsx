@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { CheckCircle2, Circle, Lock, Plus, Sparkles, Trash2, TrendingUp, X } from 'lucide-react-native';
+import { CheckCircle2, Circle, Lock, Pencil, Plus, Sparkles, Trash2, TrendingUp, X } from 'lucide-react-native';
 import { Card, Chip, EmptyState, ScreenScroll, SegmentedControl, touchFeedback } from '../components/ui';
 import { Task, useApp } from '../context/AppContext';
 import { colors, fonts, radii, shadows } from '../theme';
@@ -23,7 +23,7 @@ const positiveMessages = [
 const motivations = ['Autocuidado', 'Compromisso comigo', 'Estava no ritmo', 'Queria me sentir bem', 'Consegui agora'];
 
 export function TasksScreen() {
-  const { user, tasks, achievements, addTask, completeTask, deleteTask, purchasePlantItem } = useApp();
+  const { user, tasks, achievements, addTask, editTask, completeTask, deleteTask, purchasePlantItem } = useApp();
   const [tab, setTab] = useState<Tab>('pendentes');
   const [showAdd, setShowAdd] = useState(false);
   const [completion, setCompletion] = useState<{ title: string; points: number; message: string } | null>(null);
@@ -34,6 +34,7 @@ export function TasksScreen() {
   const [newCategory, setNewCategory] = useState('outro');
   const [statusMessage, setStatusMessage] = useState('');
   const [buying, setBuying] = useState('');
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
 
   const pending = tasks.filter((task) => !task.completed);
   const completed = tasks.filter((task) => task.completed);
@@ -45,26 +46,48 @@ export function TasksScreen() {
     return completed.filter((task) => task.completedAt && new Date(task.completedAt) >= weekAgo).length;
   }, [completed]);
 
-  const addNewTask = async () => {
+  const saveTask = async () => {
     if (!newTitle.trim()) return;
     const difficulty = difficulties.find((item) => item.value === newDifficulty)!;
-    const result = await addTask({
+    const payload = {
       title: newTitle.trim(),
       description: newDesc.trim() || undefined,
       difficulty: newDifficulty,
       points: difficulty.points,
       category: newCategory,
-    });
+    };
+    const result = editingTask
+      ? await editTask(editingTask.id, payload)
+      : await addTask(payload);
     if (!result.ok) {
-      setStatusMessage(result.message || 'Não foi possível criar a tarefa.');
+      setStatusMessage(result.message || `Não foi possível ${editingTask ? 'atualizar' : 'criar'} a tarefa.`);
       return;
     }
     setNewTitle('');
     setNewDesc('');
     setNewDifficulty('easy');
     setNewCategory('outro');
+    setEditingTask(null);
     setShowAdd(false);
-    setStatusMessage('Tarefa criada.');
+    setStatusMessage(editingTask ? 'Tarefa atualizada.' : 'Tarefa criada.');
+  };
+
+  const openNewTask = () => {
+    setEditingTask(null);
+    setNewTitle('');
+    setNewDesc('');
+    setNewDifficulty('easy');
+    setNewCategory('outro');
+    setShowAdd(true);
+  };
+
+  const openTaskEditor = (task: Task) => {
+    setEditingTask(task);
+    setNewTitle(task.title);
+    setNewDesc(task.description || '');
+    setNewDifficulty(task.difficulty);
+    setNewCategory(task.category);
+    setShowAdd(true);
   };
 
   const finishTask = async (id: string) => {
@@ -130,12 +153,12 @@ export function TasksScreen() {
 
         {tab === 'pendentes' && (
           <View style={styles.stack}>
-            <Pressable onPress={() => setShowAdd(true)} style={({ pressed }) => [styles.addButton, touchFeedback(pressed)]}>
+            <Pressable accessibilityLabel="Adicionar nova tarefa" accessibilityRole="button" onPress={openNewTask} style={({ pressed }) => [styles.addButton, touchFeedback(pressed)]}>
               <Plus size={20} color={colors.primaryStrong} />
               <Text style={styles.addText}>Adicionar nova tarefa</Text>
             </Pressable>
             {pending.length ? pending.map((task) => (
-              <TaskCard key={task.id} task={task} onComplete={finishTask} onDelete={async (id) => {
+              <TaskCard key={task.id} task={task} onComplete={finishTask} onEdit={openTaskEditor} onDelete={async (id) => {
                 const result = await deleteTask(id);
                 if (!result.ok) setStatusMessage(result.message || 'Não foi possível excluir a tarefa.');
               }} />
@@ -154,7 +177,7 @@ export function TasksScreen() {
               </Text>
             </View>
             {completed.length ? completed.map((task) => (
-              <TaskCard key={task.id} task={task} onComplete={finishTask} onDelete={async (id) => {
+              <TaskCard key={task.id} task={task} onComplete={finishTask} onEdit={openTaskEditor} onDelete={async (id) => {
                 const result = await deleteTask(id);
                 if (!result.ok) setStatusMessage(result.message || 'Não foi possível excluir a tarefa.');
               }} />
@@ -209,6 +232,7 @@ export function TasksScreen() {
 
       <AddTaskModal
         visible={showAdd}
+        editing={Boolean(editingTask)}
         title={newTitle}
         desc={newDesc}
         difficulty={newDifficulty}
@@ -217,8 +241,11 @@ export function TasksScreen() {
         onDesc={setNewDesc}
         onDifficulty={setNewDifficulty}
         onCategory={setNewCategory}
-        onClose={() => setShowAdd(false)}
-        onSubmit={addNewTask}
+        onClose={() => {
+          setShowAdd(false);
+          setEditingTask(null);
+        }}
+        onSubmit={saveTask}
       />
 
       <Modal visible={!!completion} transparent animationType="slide" onRequestClose={() => setCompletion(null)}>
@@ -309,7 +336,17 @@ function PlantCompanion({
   );
 }
 
-function TaskCard({ task, onComplete, onDelete }: { task: Task; onComplete: (id: string) => void; onDelete: (id: string) => void }) {
+function TaskCard({
+  task,
+  onComplete,
+  onEdit,
+  onDelete,
+}: {
+  task: Task;
+  onComplete: (id: string) => void;
+  onEdit: (task: Task) => void;
+  onDelete: (id: string) => void;
+}) {
   const difficulty = difficulties.find((item) => item.value === task.difficulty)!;
   return (
     <Card style={[styles.taskCard, task.completed && styles.taskCompleted]}>
@@ -335,20 +372,31 @@ function TaskCard({ task, onComplete, onDelete }: { task: Task; onComplete: (id:
           {task.completed && <Text style={styles.doneText}>Concluída</Text>}
         </View>
       </View>
-      <Pressable
-        accessibilityLabel={`Excluir tarefa: ${task.title}`}
-        accessibilityRole="button"
-        onPress={() => onDelete(task.id)}
-        style={({ pressed }) => [styles.deleteButton, touchFeedback(pressed)]}
-      >
-        <Trash2 size={15} color={colors.danger} />
-      </Pressable>
+      <View style={styles.taskActions}>
+        <Pressable
+          accessibilityLabel={`Editar tarefa: ${task.title}`}
+          accessibilityRole="button"
+          onPress={() => onEdit(task)}
+          style={({ pressed }) => [styles.editTaskButton, touchFeedback(pressed)]}
+        >
+          <Pencil size={15} color={colors.primaryStrong} />
+        </Pressable>
+        <Pressable
+          accessibilityLabel={`Excluir tarefa: ${task.title}`}
+          accessibilityRole="button"
+          onPress={() => onDelete(task.id)}
+          style={({ pressed }) => [styles.deleteButton, touchFeedback(pressed)]}
+        >
+          <Trash2 size={15} color={colors.danger} />
+        </Pressable>
+      </View>
     </Card>
   );
 }
 
 function AddTaskModal({
   visible,
+  editing,
   title,
   desc,
   difficulty,
@@ -361,6 +409,7 @@ function AddTaskModal({
   onSubmit,
 }: {
   visible: boolean;
+  editing: boolean;
   title: string;
   desc: string;
   difficulty: 'easy' | 'medium' | 'hard';
@@ -374,20 +423,24 @@ function AddTaskModal({
 }) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
+      <View style={styles.modalOverlay} accessibilityViewIsModal>
         <View style={styles.sheet}>
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>Nova Tarefa</Text>
-            <Pressable onPress={onClose} style={({ pressed }) => [styles.closeButton, touchFeedback(pressed)]}>
+            <Text style={styles.sheetTitle}>{editing ? 'Editar Tarefa' : 'Nova Tarefa'}</Text>
+            <Pressable accessibilityLabel="Fechar editor de tarefa" accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.closeButton, touchFeedback(pressed)]}>
               <X size={17} color={colors.primaryStrong} />
             </Pressable>
           </View>
-          <TextInput value={title} onChangeText={onTitle} placeholder="O que você precisa fazer?" placeholderTextColor={colors.softMuted} style={styles.modalInput} />
-          <TextInput value={desc} onChangeText={onDesc} placeholder="Detalhes adicionais" placeholderTextColor={colors.softMuted} style={styles.modalInput} />
+          <TextInput accessibilityLabel="Título da tarefa" value={title} onChangeText={onTitle} placeholder="O que você precisa fazer?" placeholderTextColor={colors.softMuted} style={styles.modalInput} />
+          <TextInput accessibilityLabel="Descrição da tarefa" value={desc} onChangeText={onDesc} placeholder="Detalhes adicionais" placeholderTextColor={colors.softMuted} style={styles.modalInput} />
           <Text style={styles.modalLabel}>Dificuldade e pontos</Text>
           <View style={styles.diffRow}>
             {difficulties.map((item) => (
               <Pressable
+                accessibilityLabel={`${item.label}, ${item.points} pontos`}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: difficulty === item.value }}
+                aria-checked={difficulty === item.value}
                 key={item.value}
                 onPress={() => onDifficulty(item.value)}
                 style={({ pressed }) => [styles.diffButton, { backgroundColor: difficulty === item.value ? item.bg : colors.surfaceMuted, borderColor: difficulty === item.value ? item.color : 'transparent' }, touchFeedback(pressed)]}
@@ -403,8 +456,8 @@ function AddTaskModal({
               <Chip key={item} label={item} selected={category === item} onPress={() => onCategory(item)} />
             ))}
           </View>
-          <Pressable disabled={!title.trim()} onPress={onSubmit} style={({ pressed }) => [styles.modalPrimary, touchFeedback(pressed, !title.trim()), !title.trim() && { opacity: 0.45 }]}>
-            <Text style={styles.modalPrimaryText}>Criar Tarefa</Text>
+          <Pressable accessibilityLabel={editing ? 'Salvar alterações da tarefa' : 'Criar tarefa'} accessibilityRole="button" disabled={!title.trim()} onPress={onSubmit} style={({ pressed }) => [styles.modalPrimary, touchFeedback(pressed, !title.trim()), !title.trim() && { opacity: 0.45 }]}>
+            <Text style={styles.modalPrimaryText}>{editing ? 'Salvar alterações' : 'Criar Tarefa'}</Text>
           </Pressable>
         </View>
       </View>
@@ -591,6 +644,19 @@ const styles = StyleSheet.create({
     color: colors.success,
     fontFamily: fonts.bodySemiBold,
     fontSize: 11,
+  },
+  taskActions: {
+    gap: 6,
+  },
+  editTaskButton: {
+    alignItems: 'center',
+    backgroundColor: colors.lavender,
+    borderColor: colors.glassBorder,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
   },
   deleteButton: {
     alignItems: 'center',
