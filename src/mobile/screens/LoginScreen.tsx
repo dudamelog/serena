@@ -55,6 +55,7 @@ export function LoginScreen() {
   if (isHydrated && isLoggedIn) return <Redirect href="/" />;
 
   const startAuth = async (purpose: 'login' | 'register') => {
+    if (loading) return;
     setError('');
     setInfo('');
     if (!email || !password || (purpose === 'register' && !name.trim())) {
@@ -86,6 +87,7 @@ export function LoginScreen() {
   };
 
   const finishAuth = async () => {
+    if (loading) return;
     setError('');
     setInfo('');
     if (code.length !== 6) {
@@ -110,6 +112,7 @@ export function LoginScreen() {
   };
 
   const sendPasswordReset = async () => {
+    if (loading) return;
     setError('');
     setInfo('');
     if (!email.trim()) {
@@ -131,6 +134,7 @@ export function LoginScreen() {
   };
 
   const finishPasswordReset = async () => {
+    if (loading) return;
     setError('');
     setInfo('');
     if (!effectiveResetToken) {
@@ -185,6 +189,8 @@ export function LoginScreen() {
                       keyboardType="number-pad"
                       textAlign="center"
                       style={styles.codeInput}
+                      returnKeyType="go"
+                      onSubmitEditing={finishAuth}
                     />
                     {pendingAuth?.devCode ? (
                       <Text style={styles.demoHint}>Ambiente local: use o código {pendingAuth.devCode}.</Text>
@@ -203,7 +209,7 @@ export function LoginScreen() {
                   <>
                     <Text style={styles.formTitle}>Recuperar senha</Text>
                     <Text style={styles.formHint}>Enviaremos um link seguro para o e-mail cadastrado.</Text>
-                    <InputRow icon={<Mail size={18} color={colors.primaryStrong} />} value={email} onChangeText={setEmail} placeholder="seu@email.com" keyboardType="email-address" autoCapitalize="none" />
+                    <InputRow icon={<Mail size={18} color={colors.primaryStrong} />} value={email} onChangeText={setEmail} onSubmitEditing={sendPasswordReset} placeholder="seu@email.com" keyboardType="email-address" autoCapitalize="none" returnKeyType="send" />
                     {info ? <Text style={styles.infoText}>{info}</Text> : null}
                     {error ? <Text style={commonText.error}>{error}</Text> : null}
                     <PrimaryAction loading={loading} label="Enviar link" onPress={sendPasswordReset} />
@@ -215,7 +221,7 @@ export function LoginScreen() {
                   <>
                     <Text style={styles.formTitle}>Criar nova senha</Text>
                     <Text style={styles.formHint}>Use pelo menos seis caracteres.</Text>
-                    <PasswordInput value={password} onChangeText={setPassword} visible={showPassword} onToggle={() => setShowPassword((value) => !value)} />
+                    <PasswordInput value={password} onChangeText={setPassword} visible={showPassword} onToggle={() => setShowPassword((value) => !value)} onSubmitEditing={finishPasswordReset} />
                     {info ? <Text style={styles.infoText}>{info}</Text> : null}
                     {error ? <Text style={commonText.error}>{error}</Text> : null}
                     <PrimaryAction loading={loading} label="Atualizar senha" onPress={finishPasswordReset} />
@@ -226,7 +232,7 @@ export function LoginScreen() {
                     <View style={styles.inputStack}>
                       <InputRow icon={<User size={18} color={colors.primaryStrong} />} value={name} onChangeText={setName} placeholder="Seu nome" autoCapitalize="words" />
                       <InputRow icon={<Mail size={18} color={colors.primaryStrong} />} value={email} onChangeText={setEmail} placeholder="seu@email.com" keyboardType="email-address" autoCapitalize="none" />
-                      <PasswordInput value={password} onChangeText={setPassword} visible={showPassword} onToggle={() => setShowPassword((value) => !value)} />
+                      <PasswordInput value={password} onChangeText={setPassword} visible={showPassword} onToggle={() => setShowPassword((value) => !value)} onSubmitEditing={() => startAuth('register')} />
                     </View>
                     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acceptedTerms }} onPress={() => setAcceptedTerms((value) => !value)} style={({ pressed }) => [styles.termsRow, touchFeedback(pressed)]}>
                       <View style={[styles.checkbox, acceptedTerms && styles.checkboxSelected]}>
@@ -248,7 +254,7 @@ export function LoginScreen() {
                     <Text style={styles.formTitle}>Bem-vindo(a)</Text>
                     <View style={styles.inputStack}>
                       <InputRow icon={<Mail size={18} color={colors.primaryStrong} />} value={email} onChangeText={setEmail} placeholder="seu@email.com" keyboardType="email-address" autoCapitalize="none" />
-                      <PasswordInput value={password} onChangeText={setPassword} visible={showPassword} onToggle={() => setShowPassword((value) => !value)} />
+                      <PasswordInput value={password} onChangeText={setPassword} visible={showPassword} onToggle={() => setShowPassword((value) => !value)} onSubmitEditing={() => startAuth('login')} />
                     </View>
                     <Pressable onPress={() => { setError(''); setInfo(''); setStep('forgot'); }} style={({ pressed }) => [styles.forgotButton, touchFeedback(pressed)]}>
                       <Text style={styles.linkText}>Esqueci minha senha</Text>
@@ -287,11 +293,13 @@ function PasswordInput({
   visible,
   onChangeText,
   onToggle,
+  onSubmitEditing,
 }: {
   value: string;
   visible: boolean;
   onChangeText: (value: string) => void;
   onToggle: () => void;
+  onSubmitEditing: () => void;
 }) {
   return (
     <View style={styles.inputRow}>
@@ -299,12 +307,15 @@ function PasswordInput({
       <TextInput
         value={value}
         onChangeText={onChangeText}
+        accessibilityLabel="Senha"
+        onSubmitEditing={onSubmitEditing}
+        returnKeyType="go"
         secureTextEntry={!visible}
         placeholder="Sua senha"
         placeholderTextColor={colors.softMuted}
         style={styles.input}
       />
-      <Pressable onPress={onToggle} hitSlop={10}>
+      <Pressable accessibilityLabel={visible ? 'Ocultar senha' : 'Mostrar senha'} accessibilityRole="button" onPress={onToggle} hitSlop={10}>
         {visible ? <EyeOff size={17} color={colors.muted} /> : <Eye size={17} color={colors.muted} />}
       </Pressable>
     </View>

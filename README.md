@@ -9,14 +9,20 @@ npm install
 npm run web
 ```
 
-Scripts disponiveis:
+Scripts principais:
 
-- `npm run start`: abre o Expo.
-- `npm run web`: exporta a versao estatica do MVP e serve no navegador/rede local para acessar pelo celular.
-- `npm run android`: abre no Android.
-- `npm run ios`: abre no iOS.
+- `npm run web`: exporta o app com o IP Wi-Fi atual e serve `dist/` na porta 8083;
+- `npm run server:dev`: inicia a API na porta 3333 com URLs da rede local;
+- `npm run server:db:create`: cria o banco configurado em `server/.env`;
+- `npm run server:migrate`: aplica migrações de desenvolvimento;
+- `npm run server:seed`: restaura a conta de apresentação;
+- `npm run typecheck`: valida o aplicativo com TypeScript.
 
-O app usa o backend local para cadastro/login. Humor e tarefas ainda mantem armazenamento local temporario enquanto a integracao completa da API evolui.
+Humor, tarefas, preferências, recompensas e sessões são persistidos pela API MySQL.
+
+## Testes e apresentação de bugs
+
+Consulte [`DOCUMENTACAO_TESTES.md`](DOCUMENTACAO_TESTES.md) para preparação do ambiente, suíte automatizada, casos manuais, catálogo de bugs corrigidos e modelo de evidências.
 
 ## Acessar Pelo Celular Na Mesma Rede
 

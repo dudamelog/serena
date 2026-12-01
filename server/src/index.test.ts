@@ -4,6 +4,7 @@ import type { Server } from 'node:http';
 import { after, before, test } from 'node:test';
 import { z } from 'zod';
 import { app, prisma } from './index.js';
+import { seedDemo } from '../prisma/seed.js';
 
 interface RequestOptions {
   method?: string;
@@ -254,4 +255,23 @@ test('conclusão e compras concorrentes preservam pontos exatamente uma vez', as
   assert.equal(afterPurchase.user.plantGrowth, 5);
 
   await deleteAccount(user.token);
+});
+
+test('seed de apresentação é idempotente e não duplica tarefas', async () => {
+  await seedDemo(prisma);
+  await seedDemo(prisma);
+  const demo = await prisma.user.findUniqueOrThrow({
+    where: { email: 'demo@serena.app' },
+    include: {
+      tasks: {
+        where: {
+          title: { in: ['Tomar medicação', 'Exercício de respiração', 'Planejar semana'] },
+        },
+      },
+    },
+  });
+  assert.deepEqual(
+    demo.tasks.map((task) => task.id).sort(),
+    ['demo-task-breathing', 'demo-task-medication', 'demo-task-planning'],
+  );
 });
