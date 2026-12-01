@@ -8,6 +8,7 @@ import {
   TutorialOverlay,
   TutorialRoute,
   TutorialTargetProvider,
+  useTutorialGuide,
 } from '../../src/mobile/components/TutorialOverlay';
 import { useApp } from '../../src/mobile/context/AppContext';
 import { colors, fonts, shadows } from '../../src/mobile/theme';
@@ -30,94 +31,124 @@ export default function TabsLayout() {
 
   return (
     <TutorialTargetProvider>
-      <Tabs
-      screenOptions={({ route }) => ({
-        header: ({ options }) => <AppHeader title={(options.title as string) || route.name} initials={initials} />,
-        tabBarActiveTintColor: route.name === 'crise' ? colors.danger : colors.brandStrong,
-        tabBarInactiveTintColor: colors.softMuted,
-        tabBarLabelStyle: styles.tabLabel,
-        tabBarStyle: styles.tabBar,
-        tabBarItemStyle: styles.tabItem,
-      })}
-      >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Início',
-          tabBarLabel: 'Início',
-          tabBarIcon: ({ color }) => <Home size={21} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="humor"
-        options={{
-          title: 'Regulador de Humor',
-          tabBarLabel: 'Humor',
-          tabBarIcon: ({ color }) => (
-            <GuideTarget id="tab-humor" style={styles.guideTarget}>
-              <Smile size={21} color={color} />
-            </GuideTarget>
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="crise"
-        options={{
-          title: 'Central de Crise',
-          tabBarLabel: '',
-          tabBarIcon: ({ focused }) => (
-            <GuideTarget id="tab-sos" style={styles.guideTarget}>
-              <View style={[styles.sosButton, focused && { backgroundColor: colors.brandInk }]}>
-                <AlertTriangle size={17} color={colors.onDanger} />
-                <Text style={styles.sosText}>SOS</Text>
-              </View>
-            </GuideTarget>
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="tarefas"
-        options={{
-          title: 'Minhas Tarefas',
-          tabBarLabel: 'Tarefas',
-          tabBarIcon: ({ color }) => (
-            <GuideTarget id="tab-tasks" style={styles.guideTarget}>
-              <CheckSquare size={21} color={color} />
-            </GuideTarget>
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="bem-estar"
-        options={{
-          title: 'Bem-estar',
-          tabBarLabel: 'Zen',
-          tabBarIcon: ({ color }) => (
-            <GuideTarget id="tab-zen" style={styles.guideTarget}>
-              <Heart size={21} color={color} />
-            </GuideTarget>
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="perfil"
-        options={{
-          title: 'Meu Perfil',
-          tabBarLabel: 'Perfil',
-          tabBarIcon: ({ color }) => (
-            <GuideTarget id="tab-profile" style={styles.guideTarget}>
-              <User size={21} color={color} />
-            </GuideTarget>
-          ),
-        }}
-      />
-      </Tabs>
-      <TutorialOverlay
-        visible={!user.tutorialCompleted}
+      <GuidedTabs
+        initials={initials}
+        tutorialVisible={!user.tutorialCompleted}
         onNavigate={navigateTutorial}
         onComplete={completeTutorial}
       />
     </TutorialTargetProvider>
+  );
+}
+
+function GuidedTabs({
+  initials,
+  tutorialVisible,
+  onNavigate,
+  onComplete,
+}: {
+  initials: string;
+  tutorialVisible: boolean;
+  onNavigate: (route: TutorialRoute) => void;
+  onComplete: () => Promise<boolean>;
+}) {
+  const { reportTargetPress } = useTutorialGuide();
+
+  return (
+    <>
+      <Tabs
+        screenOptions={({ route }) => ({
+          header: ({ options }) => <AppHeader title={(options.title as string) || route.name} initials={initials} />,
+          tabBarActiveTintColor: route.name === 'crise' ? colors.danger : colors.brandStrong,
+          tabBarInactiveTintColor: colors.softMuted,
+          tabBarLabelStyle: styles.tabLabel,
+          tabBarStyle: styles.tabBar,
+          tabBarItemStyle: styles.tabItem,
+        })}
+      >
+        <Tabs.Screen
+          name="index"
+          options={{
+            title: 'Início',
+            tabBarLabel: 'Início',
+            tabBarIcon: ({ color }) => <Home size={21} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="humor"
+          listeners={{ tabPress: () => reportTargetPress('tab-humor') }}
+          options={{
+            title: 'Regulador de Humor',
+            tabBarLabel: 'Humor',
+            tabBarIcon: ({ color }) => (
+              <GuideTarget id="tab-humor" style={styles.guideTarget}>
+                <Smile size={21} color={color} />
+              </GuideTarget>
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="crise"
+          listeners={{ tabPress: () => reportTargetPress('tab-sos') }}
+          options={{
+            title: 'Central de Crise',
+            tabBarLabel: '',
+            tabBarIcon: ({ focused }) => (
+              <GuideTarget id="tab-sos" style={styles.guideTarget}>
+                <View style={[styles.sosButton, focused && { backgroundColor: colors.brandInk }]}>
+                  <AlertTriangle size={17} color={colors.onDanger} />
+                  <Text style={styles.sosText}>SOS</Text>
+                </View>
+              </GuideTarget>
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="tarefas"
+          listeners={{ tabPress: () => reportTargetPress('tab-tasks') }}
+          options={{
+            title: 'Minhas Tarefas',
+            tabBarLabel: 'Tarefas',
+            tabBarIcon: ({ color }) => (
+              <GuideTarget id="tab-tasks" style={styles.guideTarget}>
+                <CheckSquare size={21} color={color} />
+              </GuideTarget>
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="bem-estar"
+          listeners={{ tabPress: () => reportTargetPress('tab-zen') }}
+          options={{
+            title: 'Bem-estar',
+            tabBarLabel: 'Zen',
+            tabBarIcon: ({ color }) => (
+              <GuideTarget id="tab-zen" style={styles.guideTarget}>
+                <Heart size={21} color={color} />
+              </GuideTarget>
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="perfil"
+          listeners={{ tabPress: () => reportTargetPress('tab-profile') }}
+          options={{
+            title: 'Meu Perfil',
+            tabBarLabel: 'Perfil',
+            tabBarIcon: ({ color }) => (
+              <GuideTarget id="tab-profile" style={styles.guideTarget}>
+                <User size={21} color={color} />
+              </GuideTarget>
+            ),
+          }}
+        />
+      </Tabs>
+      <TutorialOverlay
+        visible={tutorialVisible}
+        onNavigate={onNavigate}
+        onComplete={onComplete}
+      />
+    </>
   );
 }
 

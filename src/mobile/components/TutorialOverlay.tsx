@@ -34,22 +34,27 @@ interface TargetRect {
 interface TutorialTargetContextValue {
   activeTarget: string | null;
   targets: Record<string, TargetRect>;
+  targetEvent: { id: string; sequence: number };
   setActiveTarget: (id: string | null) => void;
   updateTarget: (id: string, rect: TargetRect) => void;
   removeTarget: (id: string) => void;
+  reportTargetPress: (id: string) => void;
 }
 
 const TutorialTargetContext = createContext<TutorialTargetContextValue>({
   activeTarget: null,
   targets: {},
+  targetEvent: { id: '', sequence: 0 },
   setActiveTarget: () => undefined,
   updateTarget: () => undefined,
   removeTarget: () => undefined,
+  reportTargetPress: () => undefined,
 });
 
 export function TutorialTargetProvider({ children }: { children: React.ReactNode }) {
   const [activeTarget, setActiveTarget] = useState<string | null>(null);
   const [targets, setTargets] = useState<Record<string, TargetRect>>({});
+  const [targetEvent, setTargetEvent] = useState({ id: '', sequence: 0 });
 
   const updateTarget = useCallback((id: string, rect: TargetRect) => {
     setTargets((current) => {
@@ -76,17 +81,23 @@ export function TutorialTargetProvider({ children }: { children: React.ReactNode
     });
   }, []);
 
+  const reportTargetPress = useCallback((id: string) => {
+    setTargetEvent((current) => ({ id, sequence: current.sequence + 1 }));
+  }, []);
+
   const value = useMemo(() => ({
     activeTarget,
     targets,
+    targetEvent,
     setActiveTarget,
     updateTarget,
     removeTarget,
-  }), [activeTarget, removeTarget, targets, updateTarget]);
+    reportTargetPress,
+  }), [activeTarget, removeTarget, reportTargetPress, targetEvent, targets, updateTarget]);
 
   return (
     <TutorialTargetContext.Provider value={value}>
-      {children}
+      <View style={styles.providerRoot}>{children}</View>
     </TutorialTargetContext.Provider>
   );
 }
@@ -101,7 +112,7 @@ export function GuideTarget({
   style?: StyleProp<ViewStyle>;
 }) {
   const ref = useRef<View>(null);
-  const { updateTarget, removeTarget } = useContext(TutorialTargetContext);
+  const { activeTarget, updateTarget, removeTarget } = useContext(TutorialTargetContext);
   const { width, height } = useWindowDimensions();
 
   const measure = useCallback(() => {
@@ -114,11 +125,12 @@ export function GuideTarget({
 
   useEffect(() => {
     const frame = requestAnimationFrame(measure);
-    return () => {
-      cancelAnimationFrame(frame);
-      removeTarget(id);
-    };
-  }, [height, id, measure, removeTarget, width]);
+    return () => cancelAnimationFrame(frame);
+  }, [activeTarget, height, measure, width]);
+
+  useEffect(() => () => {
+    removeTarget(id);
+  }, [id, removeTarget]);
 
   return (
     <View ref={ref} collapsable={false} onLayout={measure} style={style}>
@@ -288,8 +300,9 @@ export function TutorialOverlay({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const wasVisible = useRef(false);
+  const handledTargetSequence = useRef(0);
   const { width, height } = useWindowDimensions();
-  const { targets, setActiveTarget } = useContext(TutorialTargetContext);
+  const { targets, targetEvent, setActiveTarget } = useContext(TutorialTargetContext);
   const current = steps[step];
   const target = current.targetId ? targets[current.targetId] : undefined;
   const focus = target ? focusRect(target, current.shape, width, height) : undefined;
@@ -298,10 +311,11 @@ export function TutorialOverlay({
     if (visible && !wasVisible.current) {
       setStep(0);
       setError('');
+      handledTargetSequence.current = targetEvent.sequence;
       onNavigate(steps[0].route);
     }
     wasVisible.current = visible;
-  }, [onNavigate, visible]);
+  }, [onNavigate, targetEvent.sequence, visible]);
 
   useEffect(() => {
     setActiveTarget(visible ? current.targetId || null : null);
@@ -313,6 +327,16 @@ export function TutorialOverlay({
     setStep(nextStep);
     onNavigate(steps[nextStep].route);
   };
+
+  useEffect(() => {
+    if (!visible || targetEvent.sequence <= handledTargetSequence.current) return;
+    handledTargetSequence.current = targetEvent.sequence;
+    if (current.kind !== 'coach' || targetEvent.id !== current.targetId) return;
+    const nextStep = step + 1;
+    setError('');
+    setStep(nextStep);
+    onNavigate(steps[nextStep].route);
+  }, [current.kind, current.targetId, onNavigate, step, targetEvent, visible]);
 
   const complete = async () => {
     if (submitting) return;
@@ -389,8 +413,7 @@ export function TutorialOverlay({
   }
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => void complete()} statusBarTranslucent>
-      <View style={styles.coachRoot} accessibilityViewIsModal pointerEvents="box-none">
+    <View style={styles.coachRoot} pointerEvents="box-none">
         {focus ? (
           <>
             <View style={[styles.scrim, { left: 0, right: 0, top: 0, height: focus.y }]} />
@@ -467,24 +490,22 @@ export function TutorialOverlay({
             >
               <ArrowLeft size={18} color={colors.brandInk} />
             </Pressable>
-            <Pressable
-              accessibilityLabel={current.nextLabel}
-              accessibilityRole="button"
-              disabled={submitting || !focus}
-              onPress={() => goToStep(step + 1)}
-              style={({ pressed }) => [styles.primary, !focus && styles.disabled, touchFeedback(pressed, submitting || !focus)]}
-            >
-              <Text style={styles.primaryText}>{current.nextLabel}</Text>
-              <ArrowRight size={18} color={colors.onAccent} />
-            </Pressable>
+            <View accessibilityLiveRegion="polite" style={styles.touchInstruction}>
+              <View style={styles.touchInstructionDot} />
+              <Text style={styles.touchInstructionText}>
+                {focus ? 'Toque no item destacado para continuar' : 'Localizando o item…'}
+              </Text>
+            </View>
           </View>
         </View>
       </View>
-    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  providerRoot: {
+    flex: 1,
+  },
   welcomeOverlay: {
     alignItems: 'center',
     backgroundColor: colors.overlay,
@@ -557,6 +578,8 @@ const styles = StyleSheet.create({
   },
   coachRoot: {
     ...StyleSheet.absoluteFillObject,
+    elevation: 30,
+    zIndex: 100,
   },
   scrim: {
     backgroundColor: colors.overlay,
@@ -673,9 +696,33 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   coachActions: {
+    alignItems: 'center',
     flexDirection: 'row',
     gap: 9,
     marginTop: 14,
+  },
+  touchInstruction: {
+    alignItems: 'center',
+    backgroundColor: colors.brandSoft,
+    borderRadius: radii.lg,
+    flex: 1,
+    flexDirection: 'row',
+    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: 12,
+  },
+  touchInstructionDot: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.pill,
+    height: 10,
+    width: 10,
+  },
+  touchInstructionText: {
+    color: colors.brandInk,
+    flex: 1,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 10,
+    lineHeight: 14,
   },
   backButton: {
     alignItems: 'center',
@@ -700,9 +747,6 @@ const styles = StyleSheet.create({
     color: colors.onAccent,
     fontFamily: fonts.heading,
     fontSize: 15,
-  },
-  disabled: {
-    opacity: 0.55,
   },
   error: {
     color: colors.danger,

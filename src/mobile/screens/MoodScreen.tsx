@@ -54,7 +54,7 @@ function formatDay(dateStr: string) {
 
 export function MoodScreen() {
   const { moodEntries, addMoodEntry, deleteMoodEntry } = useApp();
-  const { activeTarget } = useTutorialGuide();
+  const { activeTarget, reportTargetPress } = useTutorialGuide();
   const guideMoodActive = activeTarget?.startsWith('mood-') ?? false;
   const wasGuideActive = useRef(false);
   const [tab, setTab] = useState<Tab>('hoje');
@@ -96,6 +96,7 @@ export function MoodScreen() {
 
   const saveMood = async () => {
     if (guideMoodActive) {
+      reportTargetPress('mood-save');
       setStatus('Demonstração do guia: nenhum dado foi salvo.');
       return;
     }
@@ -137,7 +138,10 @@ export function MoodScreen() {
                     accessibilityLabel={mood.label}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: selectedMood === mood.value }}
-                    onPress={() => setSelectedMood(mood.value)}
+                    onPress={() => {
+                      setSelectedMood(mood.value);
+                      if (mood.value === 4) reportTargetPress('mood-good');
+                    }}
                     style={({ pressed }) => [
                       styles.moodButton,
                       { backgroundColor: selectedMood === mood.value ? mood.bg : colors.glass },
@@ -178,9 +182,11 @@ export function MoodScreen() {
                   multiline
                   numberOfLines={4}
                   value={note}
+                  onFocus={() => reportTargetPress('mood-note')}
                   onChangeText={setNote}
                   placeholder="Como foi seu dia? O que aconteceu?"
                   placeholderTextColor={colors.softMuted}
+                  showSoftInputOnFocus={!guideMoodActive}
                   style={styles.noteInput}
                 />
               </View>
