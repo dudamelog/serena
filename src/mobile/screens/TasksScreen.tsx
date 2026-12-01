@@ -264,7 +264,7 @@ export function TasksScreen() {
                 <Chip key={item} label={item} selected={motivation === item} onPress={() => setMotivation(item)} />
               ))}
             </View>
-            <Pressable onPress={() => setCompletion(null)} style={({ pressed }) => [styles.modalPrimary, touchFeedback(pressed)]}>
+            <Pressable accessibilityLabel={motivation ? 'Obrigada por compartilhar' : 'Continuar'} accessibilityRole="button" onPress={() => setCompletion(null)} style={({ pressed }) => [styles.modalPrimary, touchFeedback(pressed)]}>
               <Text style={styles.modalPrimaryText}>{motivation ? 'Obrigada por compartilhar' : 'Continuar'}</Text>
             </Pressable>
           </View>

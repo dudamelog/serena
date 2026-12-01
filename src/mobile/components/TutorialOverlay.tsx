@@ -116,7 +116,20 @@ export function GuideTarget({
   const { width, height } = useWindowDimensions();
 
   const measure = useCallback(() => {
-    ref.current?.measureInWindow((x, y, measuredWidth, measuredHeight) => {
+    const node = ref.current as (View & {
+      getBoundingClientRect?: () => { left: number; top: number; width: number; height: number };
+    }) | null;
+    const webRect = node?.getBoundingClientRect?.();
+    if (webRect && webRect.width > 0 && webRect.height > 0) {
+      updateTarget(id, {
+        x: webRect.left,
+        y: webRect.top,
+        width: webRect.width,
+        height: webRect.height,
+      });
+      return;
+    }
+    node?.measureInWindow((x, y, measuredWidth, measuredHeight) => {
       if (measuredWidth > 0 && measuredHeight > 0) {
         updateTarget(id, { x, y, width: measuredWidth, height: measuredHeight });
       }
@@ -127,6 +140,28 @@ export function GuideTarget({
     const frame = requestAnimationFrame(measure);
     return () => cancelAnimationFrame(frame);
   }, [activeTarget, height, measure, width]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const node = ref.current as unknown as HTMLElement | null;
+    if (!node) return undefined;
+    let frame = 0;
+    const measureAfterScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    const scrollContainers: HTMLElement[] = [];
+    let parent = node.parentElement;
+    while (parent) {
+      scrollContainers.push(parent);
+      parent = parent.parentElement;
+    }
+    scrollContainers.forEach((container) => container.addEventListener('scroll', measureAfterScroll, { passive: true }));
+    return () => {
+      scrollContainers.forEach((container) => container.removeEventListener('scroll', measureAfterScroll));
+      cancelAnimationFrame(frame);
+    };
+  }, [measure]);
 
   useEffect(() => () => {
     removeTarget(id);
@@ -442,7 +477,7 @@ export function TutorialOverlay({
               left: Math.max(16, (width - Math.min(400, width - 32)) / 2),
               width: Math.min(400, width - 32),
             },
-            focus && focus.y > height * 0.52
+            focus && focus.y > height * 0.42
               ? { bottom: Math.max(94, height - focus.y + 18) }
               : { top: focus ? Math.min(height - 250, focus.y + focus.height + 18) : height * 0.3 },
           ]}

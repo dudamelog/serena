@@ -142,6 +142,9 @@ export function ProfileScreen() {
           ] as const).map(([value, label]) => (
             <Pressable
               key={value}
+              accessibilityLabel={`Modo de visão de cores: ${label}`}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: user.colorVisionMode === value }}
               onPress={() => savePreference({ colorVisionMode: value })}
               style={({ pressed }) => [
                 styles.visionOption,
@@ -156,7 +159,7 @@ export function ProfileScreen() {
       </Card>
 
       {!confirmLogout ? (
-        <Pressable onPress={() => setConfirmLogout(true)} style={({ pressed }) => [styles.logoutButton, touchFeedback(pressed)]}>
+        <Pressable accessibilityLabel="Sair da conta" accessibilityRole="button" onPress={() => setConfirmLogout(true)} style={({ pressed }) => [styles.logoutButton, touchFeedback(pressed)]}>
           <LogOut size={18} color={colors.danger} />
           <Text style={styles.logoutText}>Sair da conta</Text>
         </Pressable>
@@ -164,10 +167,10 @@ export function ProfileScreen() {
         <View style={styles.confirmBox}>
           <Text style={styles.confirmTitle}>Tem certeza que deseja sair?</Text>
           <View style={styles.confirmActions}>
-            <Pressable onPress={() => setConfirmLogout(false)} style={({ pressed }) => [styles.cancelButton, touchFeedback(pressed)]}>
+            <Pressable accessibilityLabel="Cancelar saída da conta" accessibilityRole="button" onPress={() => setConfirmLogout(false)} style={({ pressed }) => [styles.cancelButton, touchFeedback(pressed)]}>
               <Text style={styles.cancelText}>Cancelar</Text>
             </Pressable>
-            <Pressable onPress={doLogout} style={({ pressed }) => [styles.confirmButton, touchFeedback(pressed)]}>
+            <Pressable accessibilityLabel="Confirmar saída da conta" accessibilityRole="button" onPress={doLogout} style={({ pressed }) => [styles.confirmButton, touchFeedback(pressed)]}>
               <Text style={styles.confirmText}>Sair</Text>
             </Pressable>
           </View>

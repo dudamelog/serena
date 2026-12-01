@@ -109,7 +109,7 @@ export function CrisisScreen() {
       <Text style={styles.sectionTitle}>Contatos de Emergência</Text>
       <View style={styles.stack}>
         {contacts.map((contact) => (
-          <Pressable key={contact.number} onPress={() => Linking.openURL(`tel:${contact.number}`)} style={({ pressed }) => [styles.contactCard, { backgroundColor: contact.bg }, touchFeedback(pressed)]}>
+          <Pressable accessibilityLabel={`${contact.name}: ligar ${contact.number}`} accessibilityRole="link" key={contact.number} onPress={() => Linking.openURL(`tel:${contact.number}`)} style={({ pressed }) => [styles.contactCard, { backgroundColor: contact.bg }, touchFeedback(pressed)]}>
             <View style={[styles.contactIcon, { backgroundColor: `${contact.color}22` }]}>
               <Phone size={18} color={contact.color} />
             </View>
@@ -155,7 +155,7 @@ function ProtocolCard({
 
   return (
     <View style={[styles.protocolCard, expanded && { borderColor: `${protocol.color}55`, borderWidth: 1 }]}>
-      <Pressable onPress={onToggle} style={({ pressed }) => [styles.protocolHeader, touchFeedback(pressed)]}>
+      <Pressable accessibilityLabel={`${expanded ? 'Recolher' : 'Expandir'} ${protocol.title}`} accessibilityRole="button" accessibilityState={{ expanded }} onPress={onToggle} style={({ pressed }) => [styles.protocolHeader, touchFeedback(pressed)]}>
         <View style={[styles.protocolIcon, { backgroundColor: protocol.bg }]}>{protocol.icon}</View>
         <View style={{ flex: 1 }}>
           <Text style={styles.protocolTitle}>{protocol.title}</Text>
@@ -169,6 +169,9 @@ function ProtocolCard({
             {protocol.steps.map((_, index) => (
               <Pressable
                 key={index}
+                accessibilityLabel={`Etapa ${index + 1}: ${protocol.steps[index].title}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: activeStep === index }}
                 onPress={() => setActiveStep(index)}
                 style={({ pressed }) => [styles.stepButton, { backgroundColor: activeStep === index ? protocol.fill : protocol.bg }, touchFeedback(pressed)]}
               >
@@ -182,10 +185,10 @@ function ProtocolCard({
             <Text style={styles.stepInstruction}>{step.instruction}</Text>
           </View>
           <View style={styles.stepActions}>
-            <Pressable disabled={activeStep === 0} onPress={() => setActiveStep((value) => Math.max(0, value - 1))} style={({ pressed }) => [styles.stepAction, { backgroundColor: protocol.bg }, touchFeedback(pressed, activeStep === 0), activeStep === 0 && { opacity: 0.35 }]}>
+            <Pressable accessibilityLabel="Etapa anterior" accessibilityRole="button" accessibilityState={{ disabled: activeStep === 0 }} disabled={activeStep === 0} onPress={() => setActiveStep((value) => Math.max(0, value - 1))} style={({ pressed }) => [styles.stepAction, { backgroundColor: protocol.bg }, touchFeedback(pressed, activeStep === 0), activeStep === 0 && { opacity: 0.35 }]}>
               <Text style={[styles.stepActionText, { color: protocol.color }]}>Anterior</Text>
             </Pressable>
-            <Pressable disabled={activeStep === protocol.steps.length - 1} onPress={() => setActiveStep((value) => Math.min(protocol.steps.length - 1, value + 1))} style={({ pressed }) => [styles.stepAction, { backgroundColor: protocol.color }, touchFeedback(pressed, activeStep === protocol.steps.length - 1), activeStep === protocol.steps.length - 1 && { opacity: 0.35 }]}>
+            <Pressable accessibilityLabel="Próxima etapa" accessibilityRole="button" accessibilityState={{ disabled: activeStep === protocol.steps.length - 1 }} disabled={activeStep === protocol.steps.length - 1} onPress={() => setActiveStep((value) => Math.min(protocol.steps.length - 1, value + 1))} style={({ pressed }) => [styles.stepAction, { backgroundColor: protocol.color }, touchFeedback(pressed, activeStep === protocol.steps.length - 1), activeStep === protocol.steps.length - 1 && { opacity: 0.35 }]}>
               <Text style={[styles.stepActionText, { color: colors.onAccent }]}>Próximo</Text>
             </Pressable>
           </View>

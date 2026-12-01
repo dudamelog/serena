@@ -287,6 +287,26 @@ Use apenas uma conta descartável.
 
 **Esperado:** retorno `401`; usuário e dados relacionados não existem mais.
 
+### Resultado da execução manual no navegador — 1º de dezembro de 2026
+
+Ambiente: Chromium controlado, aplicação web em `localhost:8083`, API em `localhost:3333`, viewports `320×568`, `360×800`, `390×844`, `768×1024`, `1024×768` e `1365×768`.
+
+| Caso | Situação final | Evidência observada |
+|---|---|---|
+| TM-AUTH-001/002 | Aprovado | `Enter` enviou login e código uma vez; dashboard abriu com a conta demo |
+| TM-ONB-001 | Aprovado após correção | oito alvos avançaram pelo controle indicado; nota e salvar não gravaram humor; desktop e mobile sem alvo coberto |
+| TM-MOOD-001 | Aprovado | humor criado, alterado de Ótimo para Neutro, refletido no Histórico/Relatório e excluído |
+| TM-TASK-001 | Aprovado | tarefa média criada, editada para difícil/organização, concluída com 50 pontos e excluída |
+| Zen/respiração | Aprovado | quatro ciclos concluídos; perfil contabilizou uma sessão |
+| TM-REPORT-001 | Aprovado após correção | comentário autorizado apareceu no relatório, CSV e PDF; sem autorização permanece omitido pela API |
+| TM-EXPORT-001 | Aprovado após correção | `serena-humor.csv`, `serena-tarefas.csv` e `relatorio-serena.pdf` abriram com conteúdo esperado |
+| TM-CRISIS-001 | Aprovado | protocolo avançou e voltou em modo offline; contatos 188, 192 e 193 permaneceram disponíveis |
+| TM-A11Y-001 | Parcial | teclado, nomes, papéis, seleção e estados foram inspecionados; VoiceOver/TalkBack não executados nesta rodada |
+| TM-RESP-001 | Aprovado após correção | `scrollWidth` igual à viewport nas seis dimensões; barra inferior coube em 320 px |
+| TM-LGPD-001 | Aprovado | conta descartável excluída pela interface; token anterior retornou `401 invalid_token` |
+
+Defeitos reproduzidos foram corrigidos no código e reexecutados no mesmo navegador. A conta descartável, seu humor, tarefa e sessão foram removidos ao final; a sessão demo foi restaurada.
+
 ## 6. Registro de bugs e resoluções
 
 | ID | Severidade | Sintoma | Causa | Resolução | Regressão |
@@ -301,6 +321,11 @@ Use apenas uma conta descartável.
 | BUG-CSV-001 | Alta | texto iniciado por fórmula podia ser interpretado pela planilha | exportação enviava texto do usuário diretamente | células perigosas recebem apóstrofo antes da serialização | teste de privacidade/CSV |
 | BUG-DATE-001 | Alta | data civil inexistente, como `2026-02-30`, era aceita no humor | regex validava formato, mas não existência do dia | schema compara a data UTC normalizada com a entrada e rejeita anos fora da faixa do MySQL | TC-MOOD-EPBVA-001 |
 | BUG-TASK-STATE-001 | Crítica | cliente podia concluir ou reabrir tarefa por `PATCH` e tentar pontuar novamente | schema de edição aceitava o campo controlado `completed` | edição usa schema estrito sem esse campo; somente `/complete` controla a transição | TC-TASK-EPBVA-ST-001 |
+| BUG-ONB-003 | Alta | após rolagem web, o círculo apontava para uma posição antiga e o cartão cobria o campo indicado | `measureInWindow` incluía deslocamento incorreto do `ScrollView` e não acompanhava contêineres roláveis | web usa `getBoundingClientRect`, mede novamente nos ancestrais roláveis e posiciona o cartão acima de alvos baixos | TM-ONB-001 |
+| BUG-REPORT-001 | Alta | comentário autorizado chegava da API, mas não aparecia no relatório mensal | tela renderizava apenas média, gráfico e distribuição | relatório mostra cartão “Comentários autorizados” e recarrega quando o consentimento muda | TM-REPORT-001 |
+| BUG-EXPORT-001 | Média | navegador baixava `serena-export.csv/pdf` em vez dos nomes definidos pela API | CORS não expunha `Content-Disposition` ao `fetch` web | API expõe o cabeçalho e teste de integração preserva o contrato | TM-EXPORT-001 e TC-REPORT-USE-BVA-001 |
+| BUG-RESP-001 | Alta | barra inferior produzia `scrollWidth` 337 em viewport de 320 px e cortava Perfil | cada item impunha largura mínima incompatível com seis tabs | itens podem encolher igualmente; regressão manual cobre seis viewports | TM-RESP-001 |
+| BUG-A11Y-001 | Alta | ações de autenticação, perfil, respiração, SOS e celebração eram anunciadas como elementos genéricos | `Pressable` não declarava papel, nome ou estado | controles agora expõem `button`, `radio` ou `link`, além de seleção, expansão e desabilitado | TM-A11Y-001 |
 
 ## 7. Modelo para novos bugs
 

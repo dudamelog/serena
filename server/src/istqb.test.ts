@@ -8,6 +8,7 @@ import { app, prisma } from './index.js';
 interface RequestOptions {
   method?: string;
   token?: string;
+  origin?: string;
   body?: unknown;
 }
 
@@ -98,6 +99,7 @@ async function request(path: string, options: RequestOptions = {}): Promise<ApiR
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers['content-type'] = 'application/json';
   if (options.token) headers.authorization = `Bearer ${options.token}`;
+  if (options.origin) headers.origin = options.origin;
   const response = await fetch(`${baseUrl}${path}`, {
     method: options.method || 'GET',
     headers,
@@ -438,8 +440,12 @@ test('TC-REPORT-USE-BVA-001 [Use Case+BVA] respeita mês, métricas e limites de
   assert.equal((await request('/me/preferences', {
     method: 'PATCH', token: user.token, body: { colorVisionMode: 'unknown' },
   })).status, 400);
-  const tasksCsv = await request('/exports/tasks.csv', { token: user.token });
+  const tasksCsv = await request('/exports/tasks.csv', {
+    token: user.token,
+    origin: 'http://localhost:8083',
+  });
   assert.equal(tasksCsv.status, 200);
   assert.match(tasksCsv.headers.get('content-type') || '', /^text\/csv/);
   assert.match(tasksCsv.headers.get('content-disposition') || '', /serena-tarefas\.csv/);
+  assert.equal(tasksCsv.headers.get('access-control-expose-headers'), 'Content-Disposition');
 });

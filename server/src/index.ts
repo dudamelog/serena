@@ -36,6 +36,7 @@ app.use(helmet());
 app.use(cors({
   origin: process.env.NODE_ENV === 'production' ? appUrl : true,
   credentials: true,
+  exposedHeaders: ['Content-Disposition'],
 }));
 app.use(express.json({ limit: '1mb' }));
 app.use((_req, res, next) => {

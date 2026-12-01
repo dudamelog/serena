@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
   },
   tabItem: {
     borderRadius: 22,
-    minWidth: 50,
+    minWidth: 0,
   },
   tabLabel: {
     fontFamily: fonts.heading,

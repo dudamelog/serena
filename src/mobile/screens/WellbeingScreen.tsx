@@ -286,6 +286,9 @@ export function WellbeingScreen() {
           {patterns.map((pattern) => (
             <Pressable
               key={pattern.id}
+              accessibilityLabel={pattern.name}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selectedPattern.id === pattern.id, disabled: isRunning }}
               disabled={isRunning}
               onPress={() => selectPattern(pattern)}
               style={({ pressed }) => [
@@ -357,10 +360,10 @@ export function WellbeingScreen() {
           </Text>
         </View>
         <View style={styles.controls}>
-          <Pressable onPress={reset} style={({ pressed }) => [styles.iconControl, touchFeedback(pressed)]}>
+          <Pressable accessibilityLabel="Reiniciar sessão" accessibilityRole="button" onPress={reset} style={({ pressed }) => [styles.iconControl, touchFeedback(pressed)]}>
             <RotateCcw size={18} color={selectedPattern.color} />
           </Pressable>
-          <Pressable onPress={() => sessionDone ? reset() : setIsRunning((value) => !value)} style={({ pressed }) => [styles.primaryControl, { backgroundColor: sessionDone ? colors.success : selectedPattern.fill }, touchFeedback(pressed)]}>
+          <Pressable accessibilityLabel={sessionDone ? 'Nova sessão' : isRunning ? 'Pausar' : 'Iniciar'} accessibilityRole="button" onPress={() => sessionDone ? reset() : setIsRunning((value) => !value)} style={({ pressed }) => [styles.primaryControl, { backgroundColor: sessionDone ? colors.success : selectedPattern.fill }, touchFeedback(pressed)]}>
             {isRunning ? <Pause size={20} color={colors.onAccent} /> : <Play size={20} color={colors.onAccent} />}
             <Text style={styles.primaryControlText}>{sessionDone ? 'Nova sessão' : isRunning ? 'Pausar' : 'Iniciar'}</Text>
           </Pressable>
@@ -411,7 +414,7 @@ function MindfulnessTip({ tip }: { tip: { emoji: string; title: string; desc: st
   const [expanded, setExpanded] = useState(false);
   return (
     <Card>
-      <Pressable onPress={() => setExpanded((value) => !value)} style={({ pressed }) => [styles.tipHeader, touchFeedback(pressed)]}>
+      <Pressable accessibilityLabel={`${expanded ? 'Recolher' : 'Expandir'} ${tip.title}`} accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded((value) => !value)} style={({ pressed }) => [styles.tipHeader, touchFeedback(pressed)]}>
         <Text style={styles.tipEmoji}>{tip.emoji}</Text>
         <Text style={styles.tipTitle}>{tip.title}</Text>
       </Pressable>

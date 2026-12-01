@@ -198,10 +198,10 @@ export function LoginScreen() {
                     {info ? <Text style={styles.infoText}>{info}</Text> : null}
                     {error ? <Text style={commonText.error}>{error}</Text> : null}
                     <PrimaryAction loading={loading} label="Confirmar Código" onPress={finishAuth} />
-                    <Pressable disabled={resending} onPress={resendCode} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed, resending)]}>
+                    <Pressable accessibilityLabel="Reenviar código" accessibilityRole="button" disabled={resending} onPress={resendCode} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed, resending)]}>
                       <Text style={styles.linkText}>{resending ? 'Reenviando...' : 'Reenviar código'}</Text>
                     </Pressable>
-                    <Pressable onPress={() => setStep('login')} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed)]}>
+                    <Pressable accessibilityLabel="Voltar ao login" accessibilityRole="button" onPress={() => setStep('login')} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed)]}>
                       <Text style={styles.linkText}>Voltar</Text>
                     </Pressable>
                   </>
@@ -213,7 +213,7 @@ export function LoginScreen() {
                     {info ? <Text style={styles.infoText}>{info}</Text> : null}
                     {error ? <Text style={commonText.error}>{error}</Text> : null}
                     <PrimaryAction loading={loading} label="Enviar link" onPress={sendPasswordReset} />
-                    <Pressable onPress={() => setStep('login')} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed)]}>
+                    <Pressable accessibilityLabel="Voltar ao login" accessibilityRole="button" onPress={() => setStep('login')} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed)]}>
                       <Text style={styles.linkText}>Voltar ao login</Text>
                     </Pressable>
                   </>
@@ -234,18 +234,18 @@ export function LoginScreen() {
                       <InputRow icon={<Mail size={18} color={colors.primaryStrong} />} value={email} onChangeText={setEmail} placeholder="seu@email.com" keyboardType="email-address" autoCapitalize="none" />
                       <PasswordInput value={password} onChangeText={setPassword} visible={showPassword} onToggle={() => setShowPassword((value) => !value)} onSubmitEditing={() => startAuth('register')} />
                     </View>
-                    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acceptedTerms }} onPress={() => setAcceptedTerms((value) => !value)} style={({ pressed }) => [styles.termsRow, touchFeedback(pressed)]}>
+                    <Pressable accessibilityLabel="Li e aceito os Termos de Serviço e Privacidade." accessibilityRole="checkbox" accessibilityState={{ checked: acceptedTerms }} onPress={() => setAcceptedTerms((value) => !value)} style={({ pressed }) => [styles.termsRow, touchFeedback(pressed)]}>
                       <View style={[styles.checkbox, acceptedTerms && styles.checkboxSelected]}>
                         {acceptedTerms ? <Text style={styles.checkmark}>✓</Text> : null}
                       </View>
                       <Text style={styles.termsText}>Li e aceito os Termos de Serviço e Privacidade.</Text>
                     </Pressable>
-                    <Pressable onPress={() => setShowTerms(true)} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed)]}>
+                    <Pressable accessibilityLabel="Ler os termos completos" accessibilityRole="button" onPress={() => setShowTerms(true)} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed)]}>
                       <Text style={styles.linkText}>Ler os termos completos</Text>
                     </Pressable>
                     {error ? <Text style={commonText.error}>{error}</Text> : null}
                     <PrimaryAction loading={loading} label="Criar Conta" onPress={() => startAuth('register')} />
-                    <Pressable onPress={() => { setError(''); setInfo(''); setStep('login'); }} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed)]}>
+                    <Pressable accessibilityLabel="Já tenho conta. Entrar" accessibilityRole="button" onPress={() => { setError(''); setInfo(''); setStep('login'); }} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed)]}>
                       <Text style={styles.linkText}>Já tenho conta. Entrar</Text>
                     </Pressable>
                   </>
@@ -256,13 +256,13 @@ export function LoginScreen() {
                       <InputRow icon={<Mail size={18} color={colors.primaryStrong} />} value={email} onChangeText={setEmail} placeholder="seu@email.com" keyboardType="email-address" autoCapitalize="none" />
                       <PasswordInput value={password} onChangeText={setPassword} visible={showPassword} onToggle={() => setShowPassword((value) => !value)} onSubmitEditing={() => startAuth('login')} />
                     </View>
-                    <Pressable onPress={() => { setError(''); setInfo(''); setStep('forgot'); }} style={({ pressed }) => [styles.forgotButton, touchFeedback(pressed)]}>
+                    <Pressable accessibilityLabel="Esqueci minha senha" accessibilityRole="button" onPress={() => { setError(''); setInfo(''); setStep('forgot'); }} style={({ pressed }) => [styles.forgotButton, touchFeedback(pressed)]}>
                       <Text style={styles.linkText}>Esqueci minha senha</Text>
                     </Pressable>
                     {info ? <Text style={styles.infoText}>{info}</Text> : null}
                     {error ? <Text style={commonText.error}>{error}</Text> : null}
                     <PrimaryAction loading={loading} label="Entrar" onPress={() => startAuth('login')} />
-                    <Pressable onPress={() => { setError(''); setInfo(''); setStep('register'); }} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed)]}>
+                    <Pressable accessibilityLabel="Não tenho conta. Criar" accessibilityRole="button" onPress={() => { setError(''); setInfo(''); setStep('register'); }} style={({ pressed }) => [styles.linkButton, touchFeedback(pressed)]}>
                       <Text style={styles.linkText}>Não tenho conta. Criar</Text>
                     </Pressable>
                   </>
@@ -279,7 +279,7 @@ export function LoginScreen() {
 
 function PrimaryAction({ label, loading, onPress }: { label: string; loading: boolean; onPress: () => void }) {
   return (
-    <Pressable disabled={loading} onPress={onPress} style={({ pressed }) => [touchFeedback(pressed, loading), loading && styles.disabled]}>
+    <Pressable accessibilityLabel={label} accessibilityRole="button" disabled={loading} onPress={onPress} style={({ pressed }) => [touchFeedback(pressed, loading), loading && styles.disabled]}>
       <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.primaryAction}>
         <Text style={styles.primaryText}>{loading ? 'Aguarde...' : label}</Text>
         <ArrowRight size={18} color={colors.onAccent} />

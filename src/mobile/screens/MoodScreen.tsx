@@ -54,6 +54,7 @@ function formatDay(dateStr: string) {
 
 export function MoodScreen() {
   const {
+    user,
     moodEntries,
     addMoodEntry,
     updateMoodEntry,
@@ -107,7 +108,7 @@ export function MoodScreen() {
     return () => {
       active = false;
     };
-  }, [tab, moodEntries]);
+  }, [tab, moodEntries, user.includeMoodNotesInReports]);
 
   const sorted = useMemo(() => [...moodEntries].sort((a, b) => b.date.localeCompare(a.date)), [moodEntries]);
   const chartData = useMemo(() => {
@@ -125,6 +126,7 @@ export function MoodScreen() {
   const avgMood = monthlyEntries.length
     ? (monthlyEntries.reduce((sum, entry) => sum + entry.mood, 0) / monthlyEntries.length).toFixed(1)
     : '0.0';
+  const reportNotes = monthlyEntries.filter((entry) => entry.note?.trim());
 
   const saveMood = async () => {
     if (guideMoodActive) {
@@ -321,6 +323,22 @@ export function MoodScreen() {
               ))}
             </View>
           </Card>
+          {reportNotes.length ? (
+            <Card>
+              <View style={styles.cardTitleRow}>
+                <Calendar size={17} color={colors.primaryStrong} />
+                <Text style={styles.cardTitle}>Comentários autorizados</Text>
+              </View>
+              <View style={styles.reportNoteList}>
+                {reportNotes.map((entry) => (
+                  <View key={entry.date} style={styles.reportNote}>
+                    <Text style={styles.reportNoteDate}>{formatDate(entry.date)}</Text>
+                    <Text style={styles.reportNoteText}>{entry.note}</Text>
+                  </View>
+                ))}
+              </View>
+            </Card>
+          ) : null}
         </View>
       )}
       <EditMoodModal
@@ -781,6 +799,26 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodySemiBold,
     fontSize: 12,
     width: 22,
+  },
+  reportNoteList: {
+    gap: 10,
+  },
+  reportNote: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radii.md,
+    gap: 4,
+    padding: 12,
+  },
+  reportNoteDate: {
+    color: colors.primaryStrong,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 11,
+  },
+  reportNoteText: {
+    color: colors.ink,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 18,
   },
   modalOverlay: {
     backgroundColor: colors.overlay,
